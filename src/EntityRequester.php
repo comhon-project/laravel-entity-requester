@@ -46,6 +46,7 @@ class EntityRequester
     public function refreshEntityCache(?string $schemaId = null): void
     {
         $factory = app(EntitySchemaFactoryInterface::class);
+        // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
             : throw new \Exception('Entity schema factory must be instance of CacheableInterface to refresh cache');
@@ -58,6 +59,7 @@ class EntityRequester
     public function refreshRequestCache(?string $schemaId = null): void
     {
         $factory = app(RequestSchemaFactoryInterface::class);
+        // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
             : throw new \Exception('Request schema factory must be instance of CacheableInterface to refresh cache');
@@ -70,6 +72,7 @@ class EntityRequester
     public function refreshEnumCache(?string $schemaId = null): void
     {
         $factory = app(EnumSchemaFactoryInterface::class);
+        // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
             : throw new \Exception('Enum schema factory must be instance of CacheableInterface to refresh cache');

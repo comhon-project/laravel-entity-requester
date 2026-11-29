@@ -6,22 +6,8 @@ parameters:
     tmpDir: build/phpstan
     checkOctaneCompatibility: true
     ignoreErrors:
-        # package config file is merged into the application config, env() is expected here
+        # package config is merged into the application config, env() is expected here
+        # (not ignored inline: the comment would be copied into the host project when publishing the config)
         -
             identifier: larastan.noEnvCallsOutsideOfConfig
             path: config/entity-requester.php
-        # runtime validation of a public array argument only typed through PHPDoc
-        -
-            identifier: instanceof.alwaysTrue
-            path: src/DTOs/EntityRequest.php
-            count: 1
-        # factories are resolved from the container and may be rebound to non cacheable implementations
-        -
-            identifier: instanceof.alwaysTrue
-            path: src/EntityRequester.php
-            count: 3
-        # raw order is built from a grammar wrapped column and enum values, no user input
-        -
-            message: '#^Parameter \#1 \$sql of method .+::orderByRaw\(\) expects literal-string#'
-            path: src/Factories/EloquentBuilderFactory.php
-            count: 1

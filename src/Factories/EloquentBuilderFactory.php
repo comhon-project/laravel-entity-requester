@@ -480,6 +480,7 @@ class EloquentBuilderFactory
         $aggregation = $relationshipSort['aggregation'];
         $qualifiedProperty = DB::getQueryGrammar()->wrap($qualifiedProperty);
         $query->groupBy("{$requestedModel->getTable()}.{$requestedModel->getKeyName()}")
+            // @phpstan-ignore argument.type (built from a grammar wrapped column and enum values, no user input)
             ->orderByRaw("{$aggregation->value}({$qualifiedProperty}) {$order}");
 
         return in_array($aggregation, [AggregationFunction::Count, AggregationFunction::Sum, AggregationFunction::Avg]);

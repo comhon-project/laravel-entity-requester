@@ -67,6 +67,7 @@ class EntityRequest
             }
         }
         foreach ($filters as $filter) {
+            // @phpstan-ignore instanceof.alwaysTrue (PHP doesn't enforce array item types, runtime check is needed)
             if (! ($filter instanceof AbstractCondition)) {
                 throw new \Exception('each filters element must be instance of AbstractCondition');
             }
