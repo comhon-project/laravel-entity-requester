@@ -4,11 +4,15 @@ namespace Comhon\EntityRequester\DTOs;
 
 class RequestSchema
 {
+    /** @var array<string, mixed> */
     private array $data;
 
     /** @var array<string, RequestSchema> */
     private array $entities = [];
 
+    /**
+     * @param  array<string, mixed>  $data  decoded request schema
+     */
     public function __construct(array $data)
     {
         $indexArray = function (array $array) {
@@ -33,6 +37,9 @@ class RequestSchema
         $this->data = $data;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;

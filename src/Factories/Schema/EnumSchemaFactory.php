@@ -6,6 +6,9 @@ use Comhon\EntityRequester\DTOs\EnumSchema;
 use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\EntityRequester\Interfaces\EnumSchemaFactoryInterface;
 
+/**
+ * @extends AbstractJsonFileFactory<EnumSchema>
+ */
 class EnumSchemaFactory extends AbstractJsonFileFactory implements EnumSchemaFactoryInterface
 {
     public function get(string $id): EnumSchema

@@ -3,6 +3,7 @@
 namespace Comhon\EntityRequester\Database;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
@@ -15,6 +16,10 @@ use InvalidArgumentException;
 
 class RelationJoiner
 {
+    /**
+     * @param  Builder<*>  $query
+     * @param  Relation<*, *, *>  $relation
+     */
     public static function leftJoinRelation(
         Builder $query,
         Relation $relation,
@@ -24,6 +29,10 @@ class RelationJoiner
         return self::joinRelation($query, $relation, 'left', $parentAlias, $morphToTarget);
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  Relation<*, *, *>  $relation
+     */
     public static function innerJoinRelation(
         Builder $query,
         Relation $relation,
@@ -33,6 +42,10 @@ class RelationJoiner
         return self::joinRelation($query, $relation, 'inner', $parentAlias, $morphToTarget);
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  Relation<*, *, *>  $relation
+     */
     public static function joinRelation(
         Builder $query,
         Relation $relation,
@@ -50,6 +63,10 @@ class RelationJoiner
         };
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  HasOneOrMany<*, *, *>  $relation
+     */
     protected static function joinHasOneOrMany(
         Builder $query,
         HasOneOrMany $relation,
@@ -73,6 +90,10 @@ class RelationJoiner
         return $alias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  BelongsTo<*, *>  $relation
+     */
     protected static function joinBelongsTo(
         Builder $query,
         BelongsTo $relation,
@@ -95,6 +116,10 @@ class RelationJoiner
         return $alias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  BelongsToMany<*, *>  $relation
+     */
     protected static function joinBelongsToMany(
         Builder $query,
         BelongsToMany $relation,
@@ -129,6 +154,10 @@ class RelationJoiner
         return $relatedAlias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  MorphOneOrMany<*, *, *>  $relation
+     */
     protected static function joinMorphOneOrMany(
         Builder $query,
         MorphOneOrMany $relation,
@@ -157,6 +186,10 @@ class RelationJoiner
         return $alias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  MorphToMany<*, *>  $relation
+     */
     protected static function joinMorphToMany(
         Builder $query,
         MorphToMany $relation,
@@ -190,6 +223,10 @@ class RelationJoiner
         return $relatedAlias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  HasOneOrManyThrough<*, *, *, *>  $relation
+     */
     protected static function joinHasOneOrManyThrough(
         Builder $query,
         HasOneOrManyThrough $relation,
@@ -228,6 +265,10 @@ class RelationJoiner
         return $relatedAlias;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  MorphTo<*, *>  $relation
+     */
     protected static function joinMorphTo(
         Builder $query,
         MorphTo $relation,
@@ -240,6 +281,9 @@ class RelationJoiner
         }
         if (! class_exists($morphToTarget)) {
             throw new InvalidArgumentException('$morphToTarget argument class not found');
+        }
+        if (! is_subclass_of($morphToTarget, Model::class)) {
+            throw new InvalidArgumentException('$morphToTarget argument must be a model class');
         }
 
         $target = new $morphToTarget;
@@ -254,9 +298,9 @@ class RelationJoiner
 
         $query->join(
             $joinName,
-            function ($join) use ($morphId, $morphType, $targetPk, $target, $morphToTarget) {
+            function ($join) use ($morphId, $morphType, $targetPk, $target) {
                 $join->on($morphId, '=', $targetPk)
-                    ->where($morphType, '=', $target->getMorphClass() ?? $morphToTarget);
+                    ->where($morphType, '=', $target->getMorphClass());
             },
             type: $joinType,
         );
@@ -264,6 +308,10 @@ class RelationJoiner
         return $alias;
     }
 
+    /**
+     * @param  Relation<*, *, *>  $relation
+     * @return array{string, string}
+     */
     public static function getjoinColumns(
         Relation $relation,
         ?string $aliasLeft = null,
@@ -281,6 +329,8 @@ class RelationJoiner
         } elseif ($relation instanceof HasOneOrManyThrough) {
             $leftOn = $relation->getQualifiedLocalKeyName();
             $rightOn = $relation->getQualifiedFirstKeyName();
+        } else {
+            throw new \Exception('Unsupported relation type '.get_class($relation));
         }
 
         return [

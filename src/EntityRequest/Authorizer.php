@@ -17,6 +17,7 @@ use Comhon\EntityRequester\Exceptions\NotSortableException;
 use Comhon\EntityRequester\Interfaces\EntityRequestAuthorizerInterface;
 use Comhon\EntityRequester\Interfaces\EntitySchemaFactoryInterface;
 use Comhon\EntityRequester\Interfaces\RequestSchemaFactoryInterface;
+use InvalidArgumentException;
 
 class Authorizer implements EntityRequestAuthorizerInterface
 {
@@ -28,7 +29,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
     /**
      * verify if entity request is authorized
      */
-    public function authorize(EntityRequest $entityRequest)
+    public function authorize(EntityRequest $entityRequest): void
     {
         $this->authorizeSort($entityRequest);
 
@@ -38,7 +39,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
         }
     }
 
-    private function authorizeSort(EntityRequest $entityRequest)
+    private function authorizeSort(EntityRequest $entityRequest): void
     {
         if (empty($entityRequest->getSort())) {
             return;
@@ -51,10 +52,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
         }
     }
 
-    /**
-     * @param  Condition|Group|EntityCondition|MorphCondition|Scope  $filter
-     */
-    private function authorizeFilter(EntitySchema $entitySchema, AbstractCondition $filter)
+    private function authorizeFilter(EntitySchema $entitySchema, AbstractCondition $filter): void
     {
         match (get_class($filter)) {
             Condition::class => $this->authorizeFiltrableProperty($entitySchema, $filter->getProperty()),
@@ -62,9 +60,13 @@ class Authorizer implements EntityRequestAuthorizerInterface
             EntityCondition::class => $this->authorizeEntityCondition($entitySchema, $filter),
             MorphCondition::class => $this->authorizeMorphCondition($entitySchema, $filter),
             Scope::class => $this->authorizeScope($entitySchema, $filter),
+            default => throw new InvalidArgumentException('Unsupported condition class '.get_class($filter)),
         };
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     private function authorizeFiltrableProperty(EntitySchema $entitySchema, string $propertyId): array
     {
         $property = $entitySchema->getProperty($propertyId);
@@ -80,14 +82,14 @@ class Authorizer implements EntityRequestAuthorizerInterface
         return $property;
     }
 
-    private function authorizeGroup(EntitySchema $entitySchema, Group $group)
+    private function authorizeGroup(EntitySchema $entitySchema, Group $group): void
     {
         foreach ($group->getConditions() as $condition) {
             $this->authorizeFilter($entitySchema, $condition);
         }
     }
 
-    private function authorizeEntityCondition(EntitySchema $entitySchema, EntityCondition $condition)
+    private function authorizeEntityCondition(EntitySchema $entitySchema, EntityCondition $condition): void
     {
         $propertyId = $condition->getProperty();
         $property = $this->authorizeFiltrableProperty($entitySchema, $propertyId);
@@ -107,7 +109,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
         $this->authorizeFilter($childEntitySchema, $filter);
     }
 
-    private function authorizeMorphCondition(EntitySchema $entitySchema, MorphCondition $condition)
+    private function authorizeMorphCondition(EntitySchema $entitySchema, MorphCondition $condition): void
     {
         $propertyId = $condition->getProperty();
         $property = $this->authorizeFiltrableProperty($entitySchema, $propertyId);
@@ -127,7 +129,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
         }
     }
 
-    private function authorizeScope(EntitySchema $entitySchema, Scope $scope)
+    private function authorizeScope(EntitySchema $entitySchema, Scope $scope): void
     {
         $requestSchema = $this->requestSchemaFactory->get($entitySchema->getId());
         if (! $requestSchema->isScopable($scope->getName())) {
@@ -135,7 +137,10 @@ class Authorizer implements EntityRequestAuthorizerInterface
         }
     }
 
-    private function authorizeSortPath(EntitySchema $entitySchema, array $segments, ?AbstractCondition $filter = null)
+    /**
+     * @param  list<string>  $segments
+     */
+    private function authorizeSortPath(EntitySchema $entitySchema, array $segments, ?AbstractCondition $filter = null): void
     {
         $currentEntitySchema = $entitySchema;
 

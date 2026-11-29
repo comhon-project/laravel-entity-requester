@@ -2,6 +2,7 @@
 
 namespace Comhon\EntityRequester\Factories;
 
+use BackedEnum;
 use Carbon\Carbon;
 use Comhon\EntityRequester\Database\RelationJoiner;
 use Comhon\EntityRequester\Database\Utils;
@@ -31,10 +32,16 @@ use Illuminate\Database\Eloquent\Relations\MorphOneOrMany;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use ReflectionMethod;
+use ReflectionNamedType;
 
+/**
+ * @phpstan-import-type SortElement from EntityRequest
+ */
 class EloquentBuilderFactory
 {
     public function __construct(
@@ -44,6 +51,9 @@ class EloquentBuilderFactory
 
     /**
      * transform given inputs to query builder
+     *
+     * @param  array<string, mixed>  $inputs  raw entity request inputs
+     * @return Builder<Model>
      */
     public function fromInputs(array $inputs, ?string $modelClass = null): Builder
     {
@@ -52,12 +62,14 @@ class EloquentBuilderFactory
 
     /**
      * transform given entity request to query builder
+     *
+     * @return Builder<Model>
      */
     public function fromEntityRequest(EntityRequest $entityRequest): Builder
     {
         $class = $entityRequest->getModelClass();
 
-        /** @var Builder $query */
+        /** @var Builder<Model> $query */
         $query = $class::query();
         $this->addSort($query, $entityRequest->getSort());
 
@@ -69,7 +81,9 @@ class EloquentBuilderFactory
     }
 
     /**
+     * @param  Builder<*>|JoinClause  $query
      * @param  string  $table  if specified, column name will be prefixed by given table name
+     * @return Builder<*>|JoinClause
      */
     private function addFilter(
         Builder|JoinClause $query,
@@ -81,17 +95,30 @@ class EloquentBuilderFactory
         match (get_class($filter)) {
             Condition::class => $this->addCondition($query, $filter, $and, $table, $jsonPathPrefix),
             Group::class => $this->addGroup($query, $filter, $and, $table, $jsonPathPrefix),
-            EntityCondition::class => $this->addEntityCondition($query, $filter, $and, $table, $jsonPathPrefix),
-            MorphCondition::class => $this->addMorphEntityCondition($query, $filter, $and),
+            EntityCondition::class => $this->addEntityCondition($this->requireBuilder($query, $filter), $filter, $and, $table, $jsonPathPrefix),
+            MorphCondition::class => $this->addMorphEntityCondition($this->requireBuilder($query, $filter), $filter, $and),
             Scope::class => $jsonPathPrefix !== null
                 ? throw new \Exception('Scopes are not supported inside non-relationship entity conditions')
-                : $this->addScope($query, $filter, $and),
+                : $this->addScope($this->requireBuilder($query, $filter), $filter, $and),
+            default => throw new InvalidArgumentException('Unsupported condition class '.get_class($filter)),
         };
 
         return $query;
     }
 
     /**
+     * @param  Builder<*>|JoinClause  $query
+     * @return Builder<*>
+     */
+    private function requireBuilder(Builder|JoinClause $query, AbstractCondition $filter): Builder
+    {
+        return $query instanceof Builder
+            ? $query
+            : throw new \LogicException(get_class($filter).' is not supported on join clauses');
+    }
+
+    /**
+     * @param  Builder<*>|JoinClause  $query
      * @param  string  $table  if specified, column name will be prefixed by given table name
      */
     private function addCondition(
@@ -100,13 +127,18 @@ class EloquentBuilderFactory
         bool $and = true,
         ?string $table = null,
         ?string $jsonPathPrefix = null,
-    ) {
+    ): void {
         $propertyId = $condition->getProperty();
 
         if (empty($table)) {
-            $table = $query instanceof JoinClause
-                ? (str_contains($table = $query->table, ' as ') ? explode(' as ', $table)[1] : $table)
-                : $query->getModel()->getTable();
+            if ($query instanceof JoinClause) {
+                if (! is_string($query->table)) {
+                    throw new \LogicException('conditions are not supported on join clauses with expression table');
+                }
+                $table = str_contains($query->table, ' as ') ? explode(' as ', $query->table)[1] : $query->table;
+            } else {
+                $table = $query->getModel()->getTable();
+            }
         }
 
         $value = $condition->getValue();
@@ -131,6 +163,7 @@ class EloquentBuilderFactory
     }
 
     /**
+     * @param  Builder<*>|JoinClause  $query
      * @param  string  $table  if specified, column name will be prefixed by given table name
      */
     private function addGroup(
@@ -139,7 +172,7 @@ class EloquentBuilderFactory
         bool $and,
         ?string $table = null,
         ?string $jsonPathPrefix = null,
-    ) {
+    ): void {
         $function = function ($subQuery) use ($group, $table, $jsonPathPrefix) {
             foreach ($group->getConditions() as $condition) {
                 $this->addFilter($subQuery, $condition, $group->getOperator() == GroupOperator::And, $table, $jsonPathPrefix);
@@ -152,13 +185,16 @@ class EloquentBuilderFactory
         }
     }
 
+    /**
+     * @param  Builder<*>  $query
+     */
     private function addEntityCondition(
         Builder $query,
         EntityCondition $condition,
         bool $and,
         ?string $table,
         ?string $jsonPathPrefix = null,
-    ) {
+    ): void {
         $propertyId = $condition->getProperty();
         $model = $query->getModel();
         $isRelation = method_exists($model, $propertyId) && $model->$propertyId() instanceof Relation;
@@ -170,21 +206,20 @@ class EloquentBuilderFactory
         }
     }
 
+    /**
+     * @param  Builder<*>  $query
+     */
     private function addRelationshipEntityCondition(
         Builder $query,
         EntityCondition $condition,
         bool $and,
         ?string $table,
-    ) {
+    ): void {
         $propertyId = $condition->getProperty();
         $filter = $condition->getFilter();
         $isHas = $condition->getOperator() == EntityConditionOperator::Has;
         $countOperator = $condition->getCountOperator()->value ?? '>=';
         $count = $condition->getCount() ?? 1;
-
-        $callWhere = $isHas
-            ? ($and ? 'whereHas' : 'orWhereHas')
-            : ($and ? 'whereDoesntHave' : 'orWhereDoesntHave');
 
         $callback = $filter
             ? function ($subquery) use ($filter, $table) {
@@ -196,18 +231,22 @@ class EloquentBuilderFactory
             }
         : null;
 
+        $boolean = $and ? 'and' : 'or';
         $isHas
-            ? $query->$callWhere($propertyId, $callback, $countOperator, $count)
-            : $query->$callWhere($propertyId, $callback);
+            ? $query->has($propertyId, $countOperator, $count, $boolean, $callback)
+            : $query->doesntHave($propertyId, $boolean, $callback);
     }
 
+    /**
+     * @param  Builder<*>  $query
+     */
     private function addJsonCondition(
         Builder $query,
         EntityCondition $condition,
         bool $and,
         ?string $table,
         ?string $jsonPathPrefix = null,
-    ) {
+    ): void {
         $propertyId = $condition->getProperty();
         $filter = $condition->getFilter();
         $isHas = $condition->getOperator() === EntityConditionOperator::Has;
@@ -241,11 +280,14 @@ class EloquentBuilderFactory
         $this->addFilter($query, $filter, $and, $table, $columnPath);
     }
 
+    /**
+     * @param  Builder<*>  $query
+     */
     private function addMorphEntityCondition(
         Builder $query,
         MorphCondition $condition,
         bool $and,
-    ) {
+    ): void {
         $propertyId = $condition->getProperty();
         $filter = $condition->getFilter();
         $isHas = $condition->getOperator() == EntityConditionOperator::Has;
@@ -258,22 +300,22 @@ class EloquentBuilderFactory
             $condition->getEntities()
         );
 
-        $callWhere = $isHas
-            ? ($and ? 'whereHasMorph' : 'orWhereHasMorph')
-            : ($and ? 'whereDoesntHaveMorph' : 'orWhereDoesntHaveMorph');
-
         $callback = $filter
             ? function ($subquery, $type) use ($filter) {
                 $this->addFilter($subquery, $filter);
             }
         : null;
 
+        $boolean = $and ? 'and' : 'or';
         $isHas
-            ? $query->$callWhere($propertyId, $entityClasses, $callback, $countOperator, $count)
-            : $query->$callWhere($propertyId, $entityClasses, $callback);
+            ? $query->hasMorph($propertyId, $entityClasses, $countOperator, $count, $boolean, $callback)
+            : $query->doesntHaveMorph($propertyId, $entityClasses, $boolean, $callback);
     }
 
-    private function addScope(Builder $query, Scope $scope, bool $and)
+    /**
+     * @param  Builder<*>  $query
+     */
+    private function addScope(Builder $query, Scope $scope, bool $and): void
     {
         $scopeName = $scope->getName();
         $scopeParameters = $this->castScopeParameters($query->getModel(), $scopeName, $scope->getParameters() ?? []);
@@ -284,6 +326,10 @@ class EloquentBuilderFactory
         });
     }
 
+    /**
+     * @param  list<mixed>  $parameters
+     * @return list<mixed>
+     */
     private function castScopeParameters(Model $model, string $scopeName, array $parameters): array
     {
         $scopeMethod = 'scope'.ucfirst($scopeName);
@@ -300,21 +346,27 @@ class EloquentBuilderFactory
                 break;
             }
             $type = $methodParameter->getType();
-            if (! $type) {
+            if (! $type instanceof ReflectionNamedType) {
                 continue;
             }
             $typeName = $type->getName();
             if (is_a($typeName, Carbon::class, true) || is_a($typeName, DateTime::class, true)) {
                 $parameters[$index] = Carbon::parse($parameters[$index]);
-            } elseif (enum_exists($typeName)) {
+            } elseif (is_a($typeName, BackedEnum::class, true)) {
                 $parameters[$index] = $typeName::from($parameters[$index]);
+            } elseif (enum_exists($typeName)) {
+                throw new \Exception("enum '$typeName' must be backed");
             }
         }
 
         return $parameters;
     }
 
-    private function addSort(Builder $query, ?array $sort = null)
+    /**
+     * @param  Builder<*>  $query
+     * @param  ?list<SortElement>  $sort
+     */
+    private function addSort(Builder $query, ?array $sort = null): void
     {
         $model = $query->getModel();
 
@@ -350,6 +402,10 @@ class EloquentBuilderFactory
         }
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  SortElement  $relationshipSort
+     */
     private function addRelationshipSort(Builder $query, array $relationshipSort): bool
     {
         $explodedProperty = explode('.', $relationshipSort['property']);
@@ -359,6 +415,7 @@ class EloquentBuilderFactory
         $relation = null;
         $isToOne = true;
         $filter = $relationshipSort['filter'] ?? null;
+        $aliasRight = null;
 
         for ($i = 0; $i < count($explodedProperty) - 1; $i++) {
             $segmentName = $explodedProperty[$i];
@@ -398,6 +455,10 @@ class EloquentBuilderFactory
             $aliasLeft = $aliasRight;
         }
 
+        if ($aliasRight === null) {
+            throw new \Exception("Invalid relationship sort on property '{$relationshipSort['property']}'");
+        }
+
         $sortProperty = implode('->', array_slice($explodedProperty, $i));
 
         $requestedModel = $query->getModel();
@@ -424,9 +485,13 @@ class EloquentBuilderFactory
         return in_array($aggregation, [AggregationFunction::Count, AggregationFunction::Sum, AggregationFunction::Avg]);
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  Relation<*, *, *>  $relation
+     */
     private function addJoinSub(
         Builder $query,
-        $relation,
+        Relation $relation,
         string $joinType = 'inner',
         ?string $aliasLeft = null,
         ?AbstractCondition $filter = null,
@@ -434,8 +499,7 @@ class EloquentBuilderFactory
         $eloquentSubQuery = $relation->getQuery();
         if ($relation instanceof MorphToMany) {
             $morphColumn = $relation->getTable().'.'.$relation->getMorphType();
-            $joins = $eloquentSubQuery->getQuery()->joins;
-            $join = $joins[array_key_last($joins)];
+            $join = $this->getLastJoin($eloquentSubQuery->getQuery());
             $join->where($morphColumn, $relation->getMorphClass());
             $eloquentSubQuery->getQuery()->addBinding($join->getBindings(), 'join');
         } elseif ($relation instanceof MorphOneOrMany) {
@@ -475,9 +539,13 @@ class EloquentBuilderFactory
         return $aliasRight;
     }
 
+    /**
+     * @param  Builder<*>  $query
+     * @param  Relation<*, *, *>  $relation
+     */
     private function addJoin(
         Builder $query,
-        $relation,
+        Relation $relation,
         string $joinType = 'inner',
         ?string $aliasLeft = null,
         ?AbstractCondition $filter = null,
@@ -492,8 +560,7 @@ class EloquentBuilderFactory
                 $this->addFilter($query, $filter, true, $aliasRight)
                     ->orWhereNull("{$aliasRight}.{$relatedModel->getKeyName()}");
             } else {
-                $joins = $query->getQuery()->joins;
-                $join = $joins[array_key_last($joins)];
+                $join = $this->getLastJoin($query->getQuery());
                 $this->addFilter($join, $filter, true);
                 $query->getQuery()->addBinding($join->getBindings(), 'where');
             }
@@ -503,7 +570,17 @@ class EloquentBuilderFactory
         return $aliasRight;
     }
 
-    private function hasFilterClass(?AbstractCondition $filter, $filterClass)
+    private function getLastJoin(QueryBuilder $query): JoinClause
+    {
+        return empty($query->joins)
+            ? throw new \LogicException('query has no join')
+            : $query->joins[array_key_last($query->joins)];
+    }
+
+    /**
+     * @param  class-string<AbstractCondition>  $filterClass
+     */
+    private function hasFilterClass(?AbstractCondition $filter, string $filterClass): bool
     {
         if ($filter) {
             $stack = [$filter];

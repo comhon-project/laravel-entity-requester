@@ -6,6 +6,9 @@ use Comhon\EntityRequester\Enums\ConditionOperator;
 
 class InvalidOperatorForPropertyTypeException extends InvalidEntityRequestException
 {
+    /**
+     * @param  ConditionOperator[]  $allowedOperators
+     */
     public function __construct(ConditionOperator $operator, string $propertyType, array $allowedOperators)
     {
         $values = implode(', ', array_map(fn ($op) => $op->value, $allowedOperators));

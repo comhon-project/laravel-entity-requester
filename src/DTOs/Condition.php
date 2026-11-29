@@ -9,7 +9,7 @@ class Condition extends AbstractCondition
     public function __construct(
         private string $property,
         private ConditionOperator $operator,
-        private $value
+        private mixed $value
     ) {}
 
     public function getProperty(): string

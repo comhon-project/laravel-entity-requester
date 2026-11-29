@@ -26,7 +26,11 @@ use Comhon\EntityRequester\Exceptions\SchemaNotFoundException;
 use Comhon\EntityRequester\Exceptions\UnknownMorphEntityException;
 use Comhon\EntityRequester\Interfaces\EntitySchemaFactoryInterface;
 use Comhon\EntityRequester\Interfaces\EnumSchemaFactoryInterface;
+use InvalidArgumentException;
 
+/**
+ * @phpstan-import-type SortElement from EntityRequest
+ */
 class ConsistencyChecker
 {
     private const TO_ONE_RELATIONSHIPS = [
@@ -67,9 +71,6 @@ class ConsistencyChecker
         }
     }
 
-    /**
-     * @param  Condition|Group|EntityCondition|MorphCondition|Scope  $filter
-     */
     private function validateFilter(AbstractCondition $filter, EntitySchema $schema, bool $insideObject): void
     {
         match (get_class($filter)) {
@@ -78,6 +79,7 @@ class ConsistencyChecker
             EntityCondition::class => $this->validateEntityCondition($filter, $schema, $insideObject),
             MorphCondition::class => $this->validateMorphCondition($filter, $schema, $insideObject),
             Scope::class => $this->validateScope($filter, $schema, $insideObject),
+            default => throw new InvalidArgumentException('Unsupported condition class '.get_class($filter)),
         };
     }
 
@@ -197,6 +199,10 @@ class ConsistencyChecker
         $this->validateScopeParameters($scopeName, $scope->getParameters() ?? [], $scopeSchema['parameters'] ?? []);
     }
 
+    /**
+     * @param  list<mixed>  $values
+     * @param  list<array<string, mixed>>  $parameterSchemas
+     */
     private function validateScopeParameters(string $scopeName, array $values, array $parameterSchemas): void
     {
         if (count($values) > count($parameterSchemas)) {
@@ -244,6 +250,9 @@ class ConsistencyChecker
         };
     }
 
+    /**
+     * @param  list<SortElement>  $sort
+     */
     private function validateSort(array $sort, EntitySchema $schema): void
     {
         // Multiple to-many sorts with count/sum/avg produce a cartesian product
@@ -261,6 +270,9 @@ class ConsistencyChecker
         }
     }
 
+    /**
+     * @param  SortElement  $sortElement
+     */
     private function validateSortElement(array $sortElement, EntitySchema $schema): bool
     {
         $segments = explode('.', $sortElement['property']);

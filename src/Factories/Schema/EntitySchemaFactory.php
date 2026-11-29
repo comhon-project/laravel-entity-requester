@@ -6,6 +6,9 @@ use Comhon\EntityRequester\DTOs\EntitySchema;
 use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\EntityRequester\Interfaces\EntitySchemaFactoryInterface;
 
+/**
+ * @extends AbstractJsonFileFactory<EntitySchema>
+ */
 class EntitySchemaFactory extends AbstractJsonFileFactory implements EntitySchemaFactoryInterface
 {
     public function get(string $id): EntitySchema

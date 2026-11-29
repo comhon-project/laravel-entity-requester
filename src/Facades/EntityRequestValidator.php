@@ -7,7 +7,7 @@ use Comhon\EntityRequester\EntityRequest\Validator;
 use Illuminate\Support\Facades\Facade;
 
 /**
- * @method static EntityRequest validate(array $data, ?string $modelClass = null)
+ * @method static EntityRequest validate(array<string, mixed> $data, ?string $modelClass = null)
  *
  * @see Validator
  */

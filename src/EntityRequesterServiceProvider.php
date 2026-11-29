@@ -30,7 +30,7 @@ class EntityRequesterServiceProvider extends PackageServiceProvider
             ->hasCommand(MakeModelSchema::class);
     }
 
-    public function packageRegistered()
+    public function packageRegistered(): void
     {
         $this->app->singletonIf(EntitySchemaFactoryInterface::class, EntitySchemaFactory::class);
         $this->app->singletonIf(RequestSchemaFactoryInterface::class, RequestSchemaFactory::class);

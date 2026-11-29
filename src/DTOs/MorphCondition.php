@@ -7,6 +7,9 @@ use Comhon\EntityRequester\Enums\MathOperator;
 
 class MorphCondition extends EntityCondition
 {
+    /**
+     * @param  string[]  $entities  entity names
+     */
     public function __construct(
         string $property,
         EntityConditionOperator $operator,
@@ -18,6 +21,9 @@ class MorphCondition extends EntityCondition
         parent::__construct($property, $operator, $filter, $countOperator, $count);
     }
 
+    /**
+     * @return string[]
+     */
     public function getEntities(): array
     {
         return $this->entities;

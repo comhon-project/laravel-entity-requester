@@ -7,13 +7,19 @@ use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Enums\OrderDirection;
 use Illuminate\Database\Eloquent\Model;
 
+/**
+ * @phpstan-type SortElement array{
+ *     property: string,
+ *     order: OrderDirection,
+ *     filter?: ?AbstractCondition,
+ *     aggregation?: ?AggregationFunction,
+ * }
+ */
 class EntityRequest
 {
-    /**
-     * @var Condition|Group|EntityCondition|Scope
-     */
     private ?AbstractCondition $filter = null;
 
+    /** @var list<SortElement> */
     private array $sort = [];
 
     public function __construct(private string $modelClass)
@@ -36,13 +42,13 @@ class EntityRequest
         return $this->filter;
     }
 
-    public function setFilter(AbstractCondition $filter)
+    public function setFilter(AbstractCondition $filter): void
     {
         $this->filter = $filter;
     }
 
     /**
-     * @param  AbstractCondition[]|AbstractCondition  $filter
+     * @param  AbstractCondition[]|AbstractCondition  $filters
      */
     public function addFilter(array|AbstractCondition $filters, bool $and = true): static
     {
@@ -53,7 +59,7 @@ class EntityRequest
             return $this;
         }
         $operator = $and ? GroupOperator::And : GroupOperator::Or;
-        if (! $this->filter instanceof Group || $this->filter?->getOperator() != $operator) {
+        if (! $this->filter instanceof Group || $this->filter->getOperator() != $operator) {
             $currentFilter = $this->filter;
             $this->filter = new Group($operator);
             if ($currentFilter) {
@@ -70,11 +76,17 @@ class EntityRequest
         return $this;
     }
 
+    /**
+     * @return list<SortElement>
+     */
     public function getSort(): array
     {
         return $this->sort;
     }
 
+    /**
+     * @param  list<SortElement>  $sort
+     */
     public function setSort(array $sort): void
     {
         $this->sort = $sort;
@@ -85,7 +97,7 @@ class EntityRequest
         OrderDirection $order = OrderDirection::Asc,
         ?AbstractCondition $filter = null,
         ?AggregationFunction $aggregation = null,
-    ) {
+    ): void {
         $this->sort[] = [
             'property' => $property,
             'order' => $order,

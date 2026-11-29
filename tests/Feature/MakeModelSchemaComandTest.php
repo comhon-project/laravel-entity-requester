@@ -706,11 +706,7 @@ class MakeModelSchemaComandTest extends TestCase
         $property->setAccessible(true);
         $property->setValue($command, app(ModelResolverInterface::class));
 
-        $enumSchemas = [];
-        $typeInfos = $method->invokeArgs($command, [
-            $castType,
-            &$enumSchemas,
-        ]);
+        $typeInfos = $method->invoke($command, $castType);
         $this->assertEquals($expect, $typeInfos);
     }
 
@@ -743,17 +739,14 @@ class MakeModelSchemaComandTest extends TestCase
         $property->setAccessible(true);
         $property->setValue($command, app(ModelResolverInterface::class));
 
-        $enumSchemas = [];
-        $typeInfos = $method->invokeArgs($command, [
-            Status::class,
-            &$enumSchemas,
-        ]);
+        $typeInfos = $method->invoke($command, Status::class);
 
         $this->assertEquals(
             ['type' => 'integer', 'enum' => 'status'],
             $typeInfos
         );
 
+        $enumSchemas = $reflection->getProperty('enumSchemas')->getValue($command);
         $this->assertCount(1, $enumSchemas);
         $this->assertEquals(
             [

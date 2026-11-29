@@ -7,6 +7,9 @@ use Illuminate\Http\Request;
 
 abstract class InvalidEntityRequestException extends \Exception
 {
+    /**
+     * @param  array<string, mixed>  $params  translation parameters
+     */
     public function __construct(string $message, array $params = [])
     {
         parent::__construct(__("entity-requester::validation.$message", $params));

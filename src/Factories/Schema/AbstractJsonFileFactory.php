@@ -7,25 +7,35 @@ use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\EntityRequester\Interfaces\CacheableInterface;
 use Comhon\EntityRequester\Interfaces\ResponsableInterface;
 use Comhon\ModelResolverContract\ModelResolverInterface;
-use Illuminate\Cache\Repository;
 use Illuminate\Cache\TaggableStore;
 use Illuminate\Cache\TaggedCache;
-use Illuminate\Contracts\Cache\Store;
+use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
 
+/**
+ * @template TSchema of object
+ */
 abstract class AbstractJsonFileFactory implements CacheableInterface, ResponsableInterface
 {
+    /** @var array<string, TSchema> */
     protected array $collection = [];
 
     private Repository $cache;
 
     abstract protected function getName(): string;
 
+    /**
+     * @param  array<string, mixed>  $data  decoded json schema
+     * @return TSchema
+     */
     abstract protected function instanciate(array $data): object;
 
     abstract protected function getDirectory(): string;
 
+    /**
+     * @return TSchema
+     */
     public function get(string $id): object
     {
         $id = $this->resolveId($id);
@@ -43,10 +53,14 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
 
         $loader = function () use ($id) {
             try {
-                return file_get_contents($this->getPath($id));
+                $content = file_get_contents($this->getPath($id));
             } catch (\Throwable $th) {
                 throw new SchemaNotFoundException($this->getName(), $id);
             }
+
+            return $content !== false
+                ? $content
+                : throw new SchemaNotFoundException($this->getName(), $id);
         };
 
         return EntityRequester::useCache()
@@ -72,17 +86,14 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
             $this->getCache()->forget("entity-requester::{$this->getName()}-object::{$id}");
             $this->getCache()->forget("entity-requester::{$this->getName()}-json::{$id}");
             unset($this->collection[$id]);
-        } elseif ($this->getCache() instanceof TaggedCache) {
-            $this->getCache()->flush();
+        } elseif (($cache = $this->getCache()) instanceof TaggedCache) {
+            $cache->flush();
             $this->collection = [];
         } else {
             throw new \Exception('cannot flush cache, cache driver must manage tags');
         }
     }
 
-    /**
-     * @return Repository|Store
-     */
     public function getCache(): Repository
     {
         if (! isset($this->cache)) {

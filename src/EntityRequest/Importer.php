@@ -22,6 +22,11 @@ use Comhon\EntityRequester\Exceptions\MalformedValueException;
 use Comhon\EntityRequester\Exceptions\MissingValueException;
 use Comhon\ModelResolverContract\ModelResolverInterface;
 
+/**
+ * @phpstan-import-type SortElement from EntityRequest
+ *
+ * @phpstan-type Stack list<string|int>
+ */
 class Importer
 {
     public function __construct(
@@ -40,11 +45,17 @@ class Importer
         return true;
     }
 
+    /**
+     * @return ConditionOperator[]
+     */
     private function getSupportedOperators(): array
     {
         return array_filter(ConditionOperator::cases(), fn ($op) => $this->isOperatorSupported($op));
     }
 
+    /**
+     * @param  array<string, mixed>  $data  raw entity request inputs
+     */
     public function import(array $data, ?string $modelClass = null): EntityRequest
     {
         $resolvedClass = null;
@@ -78,7 +89,10 @@ class Importer
         return $entityRequest;
     }
 
-    private function importFilter($filter, array $stack): AbstractCondition
+    /**
+     * @param  Stack  $stack
+     */
+    private function importFilter(mixed $filter, array $stack): AbstractCondition
     {
         if (! is_array($filter)) {
             throw new MalformedValueException(implode('.', $stack), 'array');
@@ -96,6 +110,10 @@ class Importer
         };
     }
 
+    /**
+     * @param  array<string, mixed>  $filter
+     * @param  Stack  $stack
+     */
     private function importCondition(array $filter, array $stack): Condition
     {
         if (! isset($filter['property'])) {
@@ -138,6 +156,10 @@ class Importer
         return new Condition($filter['property'], $operator, $filter['value']);
     }
 
+    /**
+     * @param  array<string, mixed>  $filter
+     * @param  Stack  $stack
+     */
     private function importGroup(array $filter, array $stack): Group
     {
         if (! isset($filter['operator'])) {
@@ -167,6 +189,10 @@ class Importer
         return $group;
     }
 
+    /**
+     * @param  array<string, mixed>  $filter
+     * @param  Stack  $stack
+     */
     private function importEntityCondition(array $filter, array $stack): EntityCondition
     {
         if (! isset($filter['property'])) {
@@ -226,6 +252,10 @@ class Importer
             );
     }
 
+    /**
+     * @param  Stack  $stack
+     * @return string[]
+     */
     private function importEntities(mixed $entities, array $stack): array
     {
         if (! is_array($entities) || empty($entities)) {
@@ -240,6 +270,10 @@ class Importer
         return $entities;
     }
 
+    /**
+     * @param  array<string, mixed>  $filter
+     * @param  Stack  $stack
+     */
     private function importScope(array $filter, array $stack): Scope
     {
         if (! isset($filter['name'])) {
@@ -260,7 +294,11 @@ class Importer
         return new Scope($filter['name'], $filter['parameters'] ?? null);
     }
 
-    private function importSort($sort, array $stack): array
+    /**
+     * @param  Stack  $stack
+     * @return list<SortElement>
+     */
+    private function importSort(mixed $sort, array $stack): array
     {
         if (! is_array($sort)) {
             throw new MalformedValueException('sort', 'array');
@@ -278,7 +316,12 @@ class Importer
         return $imported;
     }
 
-    private function importSortElement(array $sort, array $stack)
+    /**
+     * @param  array<string, mixed>  $sort
+     * @param  Stack  $stack
+     * @return SortElement
+     */
+    private function importSortElement(array $sort, array $stack): array
     {
         if (! isset($sort['property'])) {
             throw new MissingValueException($this->getStack('property', $stack));
@@ -322,7 +365,10 @@ class Importer
         return $builtSort;
     }
 
-    private function getStack(string $property, array $stack): string
+    /**
+     * @param  Stack  $stack
+     */
+    private function getStack(string|int $property, array $stack): string
     {
         $stack[] = $property;
 

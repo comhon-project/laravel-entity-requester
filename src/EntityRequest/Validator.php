@@ -13,6 +13,9 @@ class Validator
         private ConsistencyChecker $consistencyChecker,
     ) {}
 
+    /**
+     * @param  array<string, mixed>  $data  raw entity request inputs
+     */
     public function validate(array $data, ?string $modelClass = null): EntityRequest
     {
         $entityRequest = $this->importer->import($data, $modelClass);

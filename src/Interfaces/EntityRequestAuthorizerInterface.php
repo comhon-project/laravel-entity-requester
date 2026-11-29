@@ -6,5 +6,5 @@ use Comhon\EntityRequester\DTOs\EntityRequest;
 
 interface EntityRequestAuthorizerInterface
 {
-    public function authorize(EntityRequest $entityRequest);
+    public function authorize(EntityRequest $entityRequest): void;
 }

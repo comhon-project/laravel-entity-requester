@@ -4,8 +4,12 @@ namespace Comhon\EntityRequester\DTOs;
 
 class EnumSchema
 {
+    /** @var array<string, mixed> */
     private array $data;
 
+    /**
+     * @param  array<string, mixed>  $data  decoded enum schema
+     */
     public function __construct(array $data)
     {
         $indexed = [];
@@ -17,6 +21,9 @@ class EnumSchema
         $this->data = $data;
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     public function getData(): array
     {
         return $this->data;
@@ -32,11 +39,17 @@ class EnumSchema
         return $this->data['type'];
     }
 
+    /**
+     * @return array<string|int, array<string, mixed>>
+     */
     public function getCases(): array
     {
         return $this->data['cases'];
     }
 
+    /**
+     * @return ?array<string, mixed>
+     */
     public function getCase(string|int $caseId): ?array
     {
         return $this->data['cases'][$caseId] ?? null;
