@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "La propiedad ':property' debe usar uno de los operadores [:values]",
     'operator_not_valid_for_type' => "El operador ':operator' no es válido para el tipo de propiedad ':type', debe ser uno de [:values]",
     'to_many_sort_requires_aggregation' => "La ordenación en la propiedad \"to many\" ':property' debe tener una función de agregación",
-    'multiple_unsafe_aggregation_sort' => "No se permite la ordenación en la propiedad \"to many\" ':property': solo se permite una ordenación con una agregación no determinista (count, sum, avg)",
+    'relationship_sort_requires_count' => "El orden sobre la relación ':property' sin propiedad debe usar la agregación count",
     'schema_not_found' => ":name ':id' no encontrado",
     'scope_not_valid' => "El scope ':scope' no es válido",
     'scope_invalid_parameters' => "Los parámetros del scope ':scope' son inválidos",

@@ -7,6 +7,7 @@ use Comhon\EntityRequester\DTOs\Condition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
 use Comhon\EntityRequester\Exceptions\MalformedValueException;
+use Comhon\EntityRequester\Exceptions\NonTraversablePropertyException;
 use Comhon\EntityRequester\Exceptions\NotFiltrableException;
 use Comhon\EntityRequester\Facades\EntityRequestValidator;
 use Tests\TestCase;
@@ -79,5 +80,21 @@ class EntityRequestValidatorTest extends TestCase
 
         $this->assertInstanceOf(EntityRequest::class, $entityRequest);
         $this->assertEquals(User::class, $entityRequest->getModelClass());
+    }
+
+    public function test_validate_sort_through_morph_to_throws()
+    {
+        $this->expectException(NonTraversablePropertyException::class);
+        $this->expectExceptionMessage("Property 'buyer' is not traversable");
+
+        EntityRequestValidator::validate(['entity' => 'purchase', 'sort' => [['property' => 'buyer.id']]]);
+    }
+
+    public function test_validate_count_sort_on_morph_to_throws()
+    {
+        $this->expectException(NonTraversablePropertyException::class);
+        $this->expectExceptionMessage("Property 'buyer' is not traversable");
+
+        EntityRequestValidator::validate(['entity' => 'purchase', 'sort' => [['property' => 'buyer', 'aggregation' => 'count']]]);
     }
 }

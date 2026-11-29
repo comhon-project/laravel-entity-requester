@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "প্রপার্টি ':property'-কে [:values] অপারেটরগুলির একটি ব্যবহার করতে হবে",
     'operator_not_valid_for_type' => "অপারেটর ':operator' প্রপার্টি টাইপ ':type'-এর জন্য বৈধ নয়, অবশ্যই [:values]-এর একটি হতে হবে",
     'to_many_sort_requires_aggregation' => "\"to many\" প্রপার্টি ':property'-এ সর্টিংয়ে একটি অ্যাগ্রিগেশন ফাংশন থাকতে হবে",
-    'multiple_unsafe_aggregation_sort' => "\"to many\" প্রপার্টি ':property'-এ সর্টিং অনুমোদিত নয়: শুধুমাত্র একটি অনির্ণায়ক অ্যাগ্রিগেশন (count, sum, avg) সহ সর্ট অনুমোদিত",
+    'relationship_sort_requires_count' => "প্রপার্টি ছাড়া রিলেশনশিপ ':property' এ সর্টকে count অ্যাগ্রিগেশন ব্যবহার করতে হবে",
     'schema_not_found' => ":name ':id' পাওয়া যায়নি",
     'scope_not_valid' => "স্কোপ ':scope' বৈধ নয়",
     'scope_invalid_parameters' => "স্কোপ ':scope'-এর প্যারামিটার অবৈধ",

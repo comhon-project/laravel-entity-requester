@@ -541,4 +541,20 @@ class AuthorizerTest extends TestCase
             ],
         ]));
     }
+
+    public function test_authorize_sort_without_property_filter_on_related_schema()
+    {
+        $this->expectException(NotFiltrableException::class);
+        $this->expectExceptionMessage("Property 'id' is not filtrable");
+
+        // "id" is filtrable on user but not on post
+        app(EntityRequestAuthorizerInterface::class)->authorize(app(Importer::class)->import([
+            'entity' => 'user',
+            'sort' => [[
+                'property' => 'posts',
+                'aggregation' => 'count',
+                'filter' => ['type' => 'condition', 'property' => 'id', 'value' => 1],
+            ]],
+        ]));
+    }
 }

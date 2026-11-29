@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "属性 ':property' 必须使用以下运算符之一：[:values]",
     'operator_not_valid_for_type' => "运算符 ':operator' 不适用于 ':type' 属性类型，必须是以下之一：[:values]",
     'to_many_sort_requires_aggregation' => "对 \"to many\" 属性 ':property' 的排序必须使用聚合函数",
-    'multiple_unsafe_aggregation_sort' => "不允许对 \"to many\" 属性 ':property' 进行排序：仅允许一个使用非确定性聚合（count、sum、avg）的排序",
+    'relationship_sort_requires_count' => "对关系 ':property' 的无属性排序必须使用 count 聚合",
     'schema_not_found' => ":name ':id' 未找到",
     'scope_not_valid' => "作用域 ':scope' 无效",
     'scope_invalid_parameters' => "作用域 ':scope' 的参数无效",

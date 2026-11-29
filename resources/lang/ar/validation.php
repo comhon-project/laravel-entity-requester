@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "الخاصية ':property' يجب أن تستخدم أحد المعاملات [:values]",
     'operator_not_valid_for_type' => "المعامل ':operator' غير صالح لنوع الخاصية ':type'، يجب أن يكون أحد [:values]",
     'to_many_sort_requires_aggregation' => "الترتيب على خاصية \"to many\" ':property' يجب أن يحتوي على دالة تجميع",
-    'multiple_unsafe_aggregation_sort' => "الترتيب على خاصية \"to many\" ':property' غير مسموح: يُسمح بترتيب واحد فقط مع تجميع غير حتمي (count، sum، avg)",
+    'relationship_sort_requires_count' => "يجب أن يستخدم الترتيب على العلاقة ':property' بدون خاصية التجميع count",
     'schema_not_found' => ":name ':id' غير موجود",
     'scope_not_valid' => "النطاق ':scope' غير صالح",
     'scope_invalid_parameters' => "معاملات النطاق ':scope' غير صالحة",

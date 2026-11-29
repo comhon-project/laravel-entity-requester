@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "プロパティ ':property' は [:values] のいずれかの演算子を使用する必要があります",
     'operator_not_valid_for_type' => "演算子 ':operator' はプロパティ型 ':type' に対して無効です。[:values] のいずれかである必要があります",
     'to_many_sort_requires_aggregation' => "\"to many\" プロパティ ':property' のソートには集約関数が必要です",
-    'multiple_unsafe_aggregation_sort' => "\"to many\" プロパティ ':property' のソートは許可されていません：非決定的な集約（count、sum、avg）を使用するソートは1つのみ許可されています",
+    'relationship_sort_requires_count' => "プロパティなしのリレーション ':property' によるソートは count 集計を使用する必要があります",
     'schema_not_found' => ":name ':id' が見つかりません",
     'scope_not_valid' => "スコープ ':scope' は無効です",
     'scope_invalid_parameters' => "スコープ ':scope' のパラメータが無効です",

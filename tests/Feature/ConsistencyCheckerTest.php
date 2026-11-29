@@ -20,10 +20,10 @@ use Comhon\EntityRequester\Enums\MathOperator;
 use Comhon\EntityRequester\Enums\OrderDirection;
 use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
+use Comhon\EntityRequester\Exceptions\InvalidRelationshipSortException;
 use Comhon\EntityRequester\Exceptions\InvalidScopeParametersException;
 use Comhon\EntityRequester\Exceptions\InvalidToManySortException;
 use Comhon\EntityRequester\Exceptions\MorphEntitiesRequiredException;
-use Comhon\EntityRequester\Exceptions\MultipleUnsafeAggregationSortException;
 use Comhon\EntityRequester\Exceptions\NonTraversablePropertyException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
 use Comhon\EntityRequester\Exceptions\PropertyNotFoundException;
@@ -414,13 +414,64 @@ class ConsistencyCheckerTest extends TestCase
         $this->checker()->validate($entityRequest);
     }
 
-    public function test_multiple_to_many_unsafe_aggregation_throws()
+    public function test_multiple_to_many_unsafe_aggregations_are_allowed()
     {
-        $this->expectException(MultipleUnsafeAggregationSortException::class);
-
         $entityRequest = new EntityRequest(User::class);
         $entityRequest->addSort('posts.name', OrderDirection::Asc, null, AggregationFunction::Count);
         $entityRequest->addSort('friends.email', OrderDirection::Asc, null, AggregationFunction::Sum);
+        $this->checker()->validate($entityRequest);
+
+        $this->assertTrue(true);
+    }
+
+    public function test_count_sort_without_property()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('posts', OrderDirection::Asc, null, AggregationFunction::Count);
+        $this->checker()->validate($entityRequest);
+
+        $this->assertTrue(true);
+    }
+
+    public function test_sort_without_property_and_other_aggregation_throws()
+    {
+        $this->expectException(InvalidRelationshipSortException::class);
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('posts', OrderDirection::Asc, null, AggregationFunction::Sum);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_sort_without_property_and_aggregation_throws()
+    {
+        $this->expectException(InvalidRelationshipSortException::class);
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('posts', OrderDirection::Asc);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_sort_without_property_filter_is_validated_on_related_schema()
+    {
+        $this->expectException(PropertyNotFoundException::class);
+        $this->expectExceptionMessage("Property 'email' not found in schema 'post'");
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort(
+            'posts',
+            OrderDirection::Asc,
+            new Condition('email', ConditionOperator::Equal, 'foo'),
+            AggregationFunction::Count,
+        );
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_count_sort_on_morph_to_throws()
+    {
+        $this->expectException(NonTraversablePropertyException::class);
+
+        $entityRequest = new EntityRequest(Purchase::class);
+        $entityRequest->addSort('buyer', OrderDirection::Asc, null, AggregationFunction::Count);
         $this->checker()->validate($entityRequest);
     }
 }

@@ -144,5 +144,5 @@ This is a schema metadata field — it is **not** automatically applied as a def
 ## Constraints
 
 - Sorting on a **to-many** relationship property without an `aggregation` throws `InvalidToManySortException`
-- Only **one** non-deterministic aggregation sort (`count`, `sum`, `avg`) is allowed per query. Multiple non-deterministic sorts throw `MultipleUnsafeAggregationSortException`. Deterministic aggregations (`min`, `max`) have no limit.
+- Sorting on a relationship without property (e.g. `posts`) only accepts the `count` aggregation, otherwise it throws `InvalidRelationshipSortException`
 - The property path must be traversable (all intermediate properties must be relationships or objects). Non-traversable properties throw `NonTraversablePropertyException`.

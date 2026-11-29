@@ -157,10 +157,14 @@ class Authorizer implements EntityRequestAuthorizerInterface
                 throw new NotSortableException($segment);
             }
 
-            if ($i < count($segments) - 1) {
-
-                if ($property['type'] !== 'object' && $property['type'] !== 'relationship') {
-                    throw new NotSortableException($segments[$i + 1]);
+            $isLast = $i === count($segments) - 1;
+            if (! $isLast && $property['type'] !== 'object' && $property['type'] !== 'relationship') {
+                throw new NotSortableException($segments[$i + 1]);
+            }
+            if (! $isLast || $property['type'] === 'relationship') {
+                // morph_to relationships are not traversable, they are rejected by the consistency checker
+                if (! isset($property['entity'])) {
+                    return;
                 }
                 $currentEntitySchema = $this->entitySchemaFactory->get($property['entity']);
             }

@@ -15,10 +15,10 @@ use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
+use Comhon\EntityRequester\Exceptions\InvalidRelationshipSortException;
 use Comhon\EntityRequester\Exceptions\InvalidScopeParametersException;
 use Comhon\EntityRequester\Exceptions\InvalidToManySortException;
 use Comhon\EntityRequester\Exceptions\MorphEntitiesRequiredException;
-use Comhon\EntityRequester\Exceptions\MultipleUnsafeAggregationSortException;
 use Comhon\EntityRequester\Exceptions\NonTraversablePropertyException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
 use Comhon\EntityRequester\Exceptions\PropertyNotFoundException;
@@ -255,25 +255,15 @@ class ConsistencyChecker
      */
     private function validateSort(array $sort, EntitySchema $schema): void
     {
-        // Multiple to-many sorts with count/sum/avg produce a cartesian product
-        // between joined tables, which corrupts aggregation results.
-        // min/max are not affected since duplicates don't change their result.
-        $hasUnsafeAggregation = false;
         foreach ($sort as $sortElement) {
-            $isUnsafeAggregation = $this->validateSortElement($sortElement, $schema);
-            if ($isUnsafeAggregation) {
-                if ($hasUnsafeAggregation) {
-                    throw new MultipleUnsafeAggregationSortException($sortElement['property']);
-                }
-                $hasUnsafeAggregation = true;
-            }
+            $this->validateSortElement($sortElement, $schema);
         }
     }
 
     /**
      * @param  SortElement  $sortElement
      */
-    private function validateSortElement(array $sortElement, EntitySchema $schema): bool
+    private function validateSortElement(array $sortElement, EntitySchema $schema): void
     {
         $segments = explode('.', $sortElement['property']);
         $currentSchema = $schema;
@@ -297,14 +287,21 @@ class ConsistencyChecker
             }
         }
 
-        if (! $isToOne && ! isset($sortElement['aggregation'])) {
+        // a relationship as last segment can only be counted
+        if (($property['type'] ?? null) === 'relationship') {
+            if (! isset($property['entity'])) {
+                throw new NonTraversablePropertyException($segments[count($segments) - 1]);
+            }
+            if (($sortElement['aggregation'] ?? null) !== AggregationFunction::Count) {
+                throw new InvalidRelationshipSortException($sortElement['property']);
+            }
+            $currentSchema = $this->entitySchemaFactory->get($property['entity']);
+        } elseif (! $isToOne && ! isset($sortElement['aggregation'])) {
             throw new InvalidToManySortException($sortElement['property']);
         }
 
         if (isset($sortElement['filter'])) {
             $this->validateFilter($sortElement['filter'], $currentSchema, false);
         }
-
-        return ! $isToOne && in_array($sortElement['aggregation'], [AggregationFunction::Count, AggregationFunction::Sum, AggregationFunction::Avg]);
     }
 }

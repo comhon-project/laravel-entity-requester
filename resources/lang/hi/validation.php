@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "प्रॉपर्टी ':property' को इनमें से एक ऑपरेटर का उपयोग करना चाहिए: [:values]",
     'operator_not_valid_for_type' => "ऑपरेटर ':operator' प्रॉपर्टी प्रकार ':type' के लिए मान्य नहीं है, इनमें से एक होना चाहिए: [:values]",
     'to_many_sort_requires_aggregation' => "\"to many\" प्रॉपर्टी ':property' पर सॉर्ट के लिए एग्रीगेशन फ़ंक्शन आवश्यक है",
-    'multiple_unsafe_aggregation_sort' => "\"to many\" प्रॉपर्टी ':property' पर सॉर्ट की अनुमति नहीं है: केवल एक गैर-नियतात्मक एग्रीगेशन (count, sum, avg) वाला सॉर्ट अनुमत है",
+    'relationship_sort_requires_count' => "बिना प्रॉपर्टी के रिलेशनशिप ':property' पर सॉर्ट को count एग्रीगेशन का उपयोग करना होगा",
     'schema_not_found' => ":name ':id' नहीं मिला",
     'scope_not_valid' => "स्कोप ':scope' मान्य नहीं है",
     'scope_invalid_parameters' => "स्कोप ':scope' के पैरामीटर अमान्य हैं",

@@ -54,11 +54,6 @@ $query = EloquentBuilderFactory::fromInputs($savedFilter->payload, User::class);
 
 ## How Sorting Works
 
-| Sort Type                         | Approach                             |
-| --------------------------------- | ------------------------------------ |
-| Simple property                   | `orderBy('col', 'asc')`              |
-| Through relationship              | Automatic join + `orderBy`           |
-| To-many with aggregation          | `joinSub` + `groupBy` + `orderByRaw` |
-| To-many with filter + aggregation | Filtered subquery join               |
+Simple properties use `orderBy`. Each relationship sort is computed in its own subquery (aggregated per entity for to-many relationships), left joined on the requested model.
 
-> **Warning:** Sorts through relationships generate joins, and to-many sorts add `groupBy` with aggregation. Subqueries are used when the sort filter contains a scope or when the relation itself has conditions. These can produce complex queries that are slow on large datasets.
+> **Warning:** relationship sorts can be slow on large datasets, especially to-many sorts combined with a very selective filter.

@@ -87,4 +87,3 @@ The **ConsistencyChecker** validates semantic correctness:
 - Morph conditions target valid entities
 - Scope parameters match the schema definition (count, types, nullable)
 - To-many sort has an aggregation function
-- Only one sort with a non-deterministic aggregation (`count`, `sum`, `avg`) is allowed per query

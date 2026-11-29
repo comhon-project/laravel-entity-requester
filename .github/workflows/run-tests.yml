@@ -21,7 +21,7 @@ jobs:
         php: [8.2, 8.3, 8.4]
         laravel: [11.*, 12.*, 13.*]
         stability: [prefer-stable]
-        db: [mysql, pgsql, sqlite]
+        db: [mysql, mariadb, pgsql, sqlite]
         include:
           - laravel: 11.*
             testbench: 9.*
@@ -53,6 +53,20 @@ jobs:
           --health-timeout=5s
           --health-retries=3
 
+      mariadb:
+        image: mariadb:11.4
+        env:
+          MARIADB_DATABASE: testing
+          MARIADB_USER: ci_user
+          MARIADB_PASSWORD: ci_pass
+          MARIADB_ROOT_PASSWORD: root
+        ports: ["3307:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=3
+
       pgsql:
         image: postgres:13
         env:
@@ -72,7 +86,7 @@ jobs:
       DB_DATABASE: testing
       DB_USERNAME: ci_user
       DB_PASSWORD: ci_pass
-      DB_PORT: ${{ matrix.db == 'mysql' && '3306' || matrix.db == 'pgsql' && '5432' || '' }}
+      DB_PORT: ${{ matrix.db == 'mysql' && '3306' || matrix.db == 'mariadb' && '3307' || matrix.db == 'pgsql' && '5432' || '' }}
 
     steps:
       - name: Checkout code

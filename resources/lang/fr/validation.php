@@ -11,7 +11,7 @@ return [
     'property_invalid_operator' => "La propriété ':property' doit utiliser un des opérateurs [:values]",
     'operator_not_valid_for_type' => "L'opérateur ':operator' n'est pas valide pour le type ':type', doit être parmi [:values]",
     'to_many_sort_requires_aggregation' => "Le tri sur la propriété \"to many\" ':property' doit avoir une fonction d'agrégation",
-    'multiple_unsafe_aggregation_sort' => "Le tri sur la propriété \"to many\" ':property' n'est pas autorisé : un seul tri avec une agrégation non déterministe (count, sum, avg) est permis",
+    'relationship_sort_requires_count' => "Le tri sur la relation ':property' sans propriété doit utiliser l'agrégation count",
     'schema_not_found' => ":name ':id' introuvable",
     'scope_not_valid' => "Le scope ':scope' n'est pas valide",
     'scope_invalid_parameters' => "Les paramètres du scope ':scope' sont invalides",
