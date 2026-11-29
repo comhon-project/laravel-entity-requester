@@ -15,7 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use Tests\TestCase;
 
-class MakeModelSchemaComandTest extends TestCase
+class MakeModelSchemaCommandTest extends TestCase
 {
     protected function setUp(): void
     {

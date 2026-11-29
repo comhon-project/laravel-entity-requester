@@ -74,7 +74,7 @@ class Importer
         }
 
         if ($modelClass && $modelClass != $resolvedClass) {
-            throw new \Exception('entity and model class missmatch');
+            throw new \Exception('entity and model class mismatch');
         }
 
         $entityRequest = new EntityRequest($resolvedClass);

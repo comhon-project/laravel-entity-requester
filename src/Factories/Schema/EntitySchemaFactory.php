@@ -21,7 +21,7 @@ class EntitySchemaFactory extends AbstractJsonFileFactory implements EntitySchem
         return 'entity';
     }
 
-    protected function instanciate(array $data): object
+    protected function instantiate(array $data): object
     {
         return new EntitySchema($data);
     }

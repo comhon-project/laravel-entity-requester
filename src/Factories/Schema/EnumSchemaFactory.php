@@ -21,7 +21,7 @@ class EnumSchemaFactory extends AbstractJsonFileFactory implements EnumSchemaFac
         return 'enum';
     }
 
-    protected function instanciate(array $data): object
+    protected function instantiate(array $data): object
     {
         return new EnumSchema($data);
     }

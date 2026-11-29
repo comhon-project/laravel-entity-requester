@@ -29,7 +29,7 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
      * @param  array<string, mixed>  $data  decoded json schema
      * @return TSchema
      */
-    abstract protected function instanciate(array $data): object;
+    abstract protected function instantiate(array $data): object;
 
     abstract protected function getDirectory(): string;
 
@@ -115,7 +115,7 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
         $loader = function () use ($id) {
             $data = json_decode($this->getJson($id), true);
 
-            return $this->instanciate($data);
+            return $this->instantiate($data);
         };
         $this->collection[$id] = EntityRequester::useCache()
             ? $this->getCache()->rememberForever("entity-requester::{$this->getName()}-object::{$id}", $loader)

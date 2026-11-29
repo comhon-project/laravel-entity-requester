@@ -464,11 +464,11 @@ class EloquentBuilderFactory
         $requestedModel = $query->getModel();
         $query->select($requestedModel->getTable().'.*');
 
-        $qualifedProperty = "{$aliasRight}.{$sortProperty}";
+        $qualifiedProperty = "{$aliasRight}.{$sortProperty}";
         $order = $relationshipSort['order']->value;
 
         if ($isToOne) {
-            $query->orderBy($qualifedProperty, $order);
+            $query->orderBy($qualifiedProperty, $order);
 
             return false;
         }
@@ -478,9 +478,9 @@ class EloquentBuilderFactory
         }
 
         $aggregation = $relationshipSort['aggregation'];
-        $qualifedProperty = DB::getQueryGrammar()->wrap($qualifedProperty);
+        $qualifiedProperty = DB::getQueryGrammar()->wrap($qualifiedProperty);
         $query->groupBy("{$requestedModel->getTable()}.{$requestedModel->getKeyName()}")
-            ->orderByRaw("{$aggregation->value}({$qualifedProperty}) {$order}");
+            ->orderByRaw("{$aggregation->value}({$qualifiedProperty}) {$order}");
 
         return in_array($aggregation, [AggregationFunction::Count, AggregationFunction::Sum, AggregationFunction::Avg]);
     }

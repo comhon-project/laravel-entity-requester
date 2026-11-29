@@ -19,58 +19,58 @@ use Tests\TestCase;
 
 class EntityRequestTest extends TestCase
 {
-    public function test_instanciate_entity_request_only_model()
+    public function test_instantiate_entity_request_only_model()
     {
         $entityRequest = app(Importer::class)->import(['entity' => 'user']);
 
         $this->assertEquals(User::class, $entityRequest->getModelClass());
     }
 
-    public function test_instanciate_entity_request_redondant_model_class()
+    public function test_instantiate_entity_request_redundant_model_class()
     {
         $entityRequest = new EntityRequest(User::class);
 
         $this->assertEquals(User::class, $entityRequest->getModelClass());
     }
 
-    public function test_instanciate_entity_request_redondant_model()
+    public function test_instantiate_entity_request_redundant_model()
     {
         $entityRequest = app(Importer::class)->import(['entity' => 'user'], User::class);
 
         $this->assertEquals(User::class, $entityRequest->getModelClass());
     }
 
-    public function test_instanciate_entity_request_missmatch_model()
+    public function test_instantiate_entity_request_mismatch_model()
     {
-        $this->expectExceptionMessage('entity and model class missmatch');
+        $this->expectExceptionMessage('entity and model class mismatch');
         app(Importer::class)->import(['entity' => 'visible'], User::class);
     }
 
-    public function test_instanciate_entity_request_missing_model()
+    public function test_instantiate_entity_request_missing_model()
     {
         $this->expectExceptionMessage("Property 'entity' is required");
         app(Importer::class)->import([]);
     }
 
-    public function test_instanciate_entity_request_invalid_model()
+    public function test_instantiate_entity_request_invalid_model()
     {
         $this->expectExceptionMessage("Property 'entity' must be of type entity name");
         app(Importer::class)->import(['entity' => 'foo']);
     }
 
-    public function test_instanciate_entity_request_invalid_model_class()
+    public function test_instantiate_entity_request_invalid_model_class()
     {
         $this->expectExceptionMessage("model class must be instance of Illuminate\Database\Eloquent\Model");
         new EntityRequest('foo');
     }
 
-    public function test_instanciate_entity_request_invalid_model_type()
+    public function test_instantiate_entity_request_invalid_model_type()
     {
         $this->expectExceptionMessage("Property 'entity' must be of type string");
         app(Importer::class)->import(['entity' => 123]);
     }
 
-    public function test_instanciate_entity_request_valid()
+    public function test_instantiate_entity_request_valid()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'user',
@@ -172,7 +172,7 @@ class EntityRequestTest extends TestCase
     }
 
     #[DataProvider('provider_build_entity_request_invalid')]
-    public function test_instanciate_entity_request_invalid($data, $error)
+    public function test_instantiate_entity_request_invalid($data, $error)
     {
         $isConditionOperatorError = $error == "Property 'filter.operator' must use one of [=, <>, <, <=, >, >=, in, not_in, like, not_like, contains, not_contains, has_key, has_not_key] operators";
         if ($isConditionOperatorError && config('database.default') == 'pgsql') {
@@ -381,7 +381,7 @@ class EntityRequestTest extends TestCase
         ];
     }
 
-    public function test_instanciate_entity_request_contains_scalar_value()
+    public function test_instantiate_entity_request_contains_scalar_value()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'user',
@@ -399,7 +399,7 @@ class EntityRequestTest extends TestCase
         $this->assertEquals('apple', $filter->getValue());
     }
 
-    public function test_instanciate_entity_request_contains_array_value()
+    public function test_instantiate_entity_request_contains_array_value()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'user',
@@ -518,7 +518,7 @@ class EntityRequestTest extends TestCase
         ], $entityRequest->getSort());
     }
 
-    public function test_instanciate_morph_condition_with_entities()
+    public function test_instantiate_morph_condition_with_entities()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'purchase',
@@ -537,7 +537,7 @@ class EntityRequestTest extends TestCase
         $this->assertEquals(['user'], $filter->getEntities());
     }
 
-    public function test_instanciate_morph_condition_with_entities_and_filter()
+    public function test_instantiate_morph_condition_with_entities_and_filter()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'purchase',
@@ -560,7 +560,7 @@ class EntityRequestTest extends TestCase
         $this->assertInstanceOf(Condition::class, $filter->getFilter());
     }
 
-    public function test_instanciate_entity_condition_with_empty_entities()
+    public function test_instantiate_entity_condition_with_empty_entities()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'purchase',
@@ -576,7 +576,7 @@ class EntityRequestTest extends TestCase
         $this->assertNotInstanceOf(MorphCondition::class, $entityRequest->getFilter());
     }
 
-    public function test_instanciate_entity_condition_without_entities()
+    public function test_instantiate_entity_condition_without_entities()
     {
         $entityRequest = app(Importer::class)->import([
             'entity' => 'purchase',
@@ -591,7 +591,7 @@ class EntityRequestTest extends TestCase
         $this->assertNotInstanceOf(MorphCondition::class, $entityRequest->getFilter());
     }
 
-    public function test_instanciate_morph_condition_invalid_entities_not_array()
+    public function test_instantiate_morph_condition_invalid_entities_not_array()
     {
         $this->expectExceptionMessage('must be of type non-empty array of strings');
         app(Importer::class)->import([
@@ -605,7 +605,7 @@ class EntityRequestTest extends TestCase
         ]);
     }
 
-    public function test_instanciate_morph_condition_invalid_entities_not_strings()
+    public function test_instantiate_morph_condition_invalid_entities_not_strings()
     {
         $this->expectExceptionMessage('must be of type non-empty array of strings');
         app(Importer::class)->import([

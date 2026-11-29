@@ -21,7 +21,7 @@ class RequestSchemaFactory extends AbstractJsonFileFactory implements RequestSch
         return 'request';
     }
 
-    protected function instanciate(array $data): object
+    protected function instantiate(array $data): object
     {
         return new RequestSchema($data);
     }

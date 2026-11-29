@@ -61,25 +61,25 @@ class MakeModelSchema extends Command
      */
     private array $enumSchemas = [];
 
-    public static function registerColumnTypeResolver(\Closure $reslover): void
+    public static function registerColumnTypeResolver(\Closure $resolver): void
     {
-        self::$columnTypeResolver = static::getResolverClosure($reslover, __FUNCTION__);
+        self::$columnTypeResolver = static::getResolverClosure($resolver, __FUNCTION__);
     }
 
-    public static function registerCastTypeResolver(\Closure $reslover): void
+    public static function registerCastTypeResolver(\Closure $resolver): void
     {
-        self::$castTypeResolver = static::getResolverClosure($reslover, __FUNCTION__);
+        self::$castTypeResolver = static::getResolverClosure($resolver, __FUNCTION__);
     }
 
-    public static function registerParamTypeResolver(\Closure $reslover): void
+    public static function registerParamTypeResolver(\Closure $resolver): void
     {
-        self::$paramTypeResolver = static::getResolverClosure($reslover, __FUNCTION__);
+        self::$paramTypeResolver = static::getResolverClosure($resolver, __FUNCTION__);
     }
 
-    public static function getResolverClosure(\Closure $reslover, string $function): \Closure
+    public static function getResolverClosure(\Closure $resolver, string $function): \Closure
     {
-        return function (...$params) use ($reslover, $function) {
-            $return = $reslover(...$params);
+        return function (...$params) use ($resolver, $function) {
+            $return = $resolver(...$params);
 
             if ($return !== null && ! is_array($return)) {
                 throw new \Exception("Closure registered through $function must return an array or null");
