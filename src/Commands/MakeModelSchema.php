@@ -18,10 +18,13 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use InvalidArgumentException;
+use LogicException;
 use ReflectionClass;
 use ReflectionEnum;
 use ReflectionMethod;
 use ReflectionNamedType;
+use RuntimeException;
 use UnitEnum;
 
 class MakeModelSchema extends Command
@@ -82,7 +85,7 @@ class MakeModelSchema extends Command
             $return = $resolver(...$params);
 
             if ($return !== null && ! is_array($return)) {
-                throw new \Exception("Closure registered through $function must return an array or null");
+                throw new LogicException("Closure registered through $function must return an array or null");
             }
 
             return $return;
@@ -107,7 +110,7 @@ class MakeModelSchema extends Command
             $modelClass = $class;
         }
         if (! $modelClass) {
-            throw new \Exception("model $modelInput not found");
+            throw new InvalidArgumentException("model $modelInput not found");
         }
 
         $allowedPropOptions = ['none', 'attributes', 'all', 'model'];
@@ -269,11 +272,11 @@ class MakeModelSchema extends Command
     {
         $content = file_get_contents($path);
         if ($content === false) {
-            throw new \Exception("unable to read file '$path'");
+            throw new RuntimeException("unable to read file '$path'");
         }
         $decoded = json_decode($content, true);
         if (! is_array($decoded)) {
-            throw new \Exception("invalid json in file '$path'");
+            throw new RuntimeException("invalid json in file '$path'");
         }
 
         return $decoded;
@@ -411,7 +414,7 @@ class MakeModelSchema extends Command
     {
         $uniqueName = $this->getUniqueName($enumClass);
         if (! is_subclass_of($enumClass, BackedEnum::class)) {
-            throw new \Exception("enum '$enumClass' must be backed");
+            throw new LogicException("enum '$enumClass' must be backed");
         }
         $backingType = (new ReflectionEnum($enumClass))->getBackingType();
 
@@ -420,7 +423,7 @@ class MakeModelSchema extends Command
             'type' => match ($backingType?->getName()) {
                 'string' => 'string',
                 'int' => 'integer',
-                default => throw new \Exception("unsupported backing type for enum '$enumClass'"),
+                default => throw new LogicException("unsupported backing type for enum '$enumClass'"),
             },
             'cases' => array_map(
                 fn ($case) => ['id' => $case->value, 'name' => Str::snake($case->name, ' ')],
@@ -554,7 +557,7 @@ class MakeModelSchema extends Command
                 WHERE table_name = '$table'
                 EOT,
             'sqlite' => "PRAGMA table_info($table)",
-            default => throw new \Exception("not supported driver '$driver'")
+            default => throw new LogicException("not supported driver '$driver'")
         };
     }
 
@@ -676,7 +679,7 @@ class MakeModelSchema extends Command
                 ->pluck('id')
                 ->values()
                 ->all(),
-            default => throw new \Exception("invalid option '$option'"),
+            default => throw new InvalidArgumentException("invalid option '$option'"),
         };
 
         $finalRequestProps = [];
@@ -709,7 +712,7 @@ class MakeModelSchema extends Command
 
         return is_array($value)
             ? $value
-            : throw new \Exception("invalid {$attr} in model ".get_class($model));
+            : throw new LogicException("invalid {$attr} in model ".get_class($model));
     }
 
     /**
@@ -737,7 +740,7 @@ class MakeModelSchema extends Command
                 ->pluck('id')
                 ->values()
                 ->all(),
-            default => throw new \Exception("invalid option '$option'"),
+            default => throw new InvalidArgumentException("invalid option '$option'"),
         };
 
         $finalRequestScopes = [];
@@ -768,10 +771,10 @@ class MakeModelSchema extends Command
     private function saveFile(Model $model, array $entitySchema, array $requestSchema): void
     {
         if ($this->getModelUniqueName($model) !== $entitySchema['id']) {
-            throw new \Exception("mismatching 'id' and model unique name on entity schema");
+            throw new RuntimeException("mismatching 'id' and model unique name on entity schema");
         }
         if ($this->getModelUniqueName($model) !== $requestSchema['id']) {
-            throw new \Exception("mismatching 'id' and model unique name on request schema");
+            throw new RuntimeException("mismatching 'id' and model unique name on request schema");
         }
 
         $contents = [
@@ -802,7 +805,7 @@ class MakeModelSchema extends Command
     private function getUniqueName(string $class): string
     {
         return $this->modelResolver->getUniqueName($class)
-            ?? throw new \Exception('unique name is not defined for '.$class);
+            ?? throw new LogicException('unique name is not defined for '.$class);
     }
 
     private function getModelReadableName(Model $model): string

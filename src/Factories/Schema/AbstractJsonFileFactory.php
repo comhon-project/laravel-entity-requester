@@ -12,6 +12,7 @@ use Illuminate\Cache\TaggedCache;
 use Illuminate\Contracts\Cache\Repository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Cache;
+use LogicException;
 
 /**
  * @template TSchema of object
@@ -90,7 +91,7 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
             $cache->flush();
             $this->collection = [];
         } else {
-            throw new \Exception('cannot flush cache, cache driver must manage tags');
+            throw new LogicException('cannot flush cache, cache driver must manage tags');
         }
     }
 
@@ -129,6 +130,6 @@ abstract class AbstractJsonFileFactory implements CacheableInterface, Responsabl
         }
 
         return app(ModelResolverInterface::class)->getUniqueName($id)
-            ?? throw new \Exception("model $id doesn't have unique name");
+            ?? throw new LogicException("model $id doesn't have unique name");
     }
 }

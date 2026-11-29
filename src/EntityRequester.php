@@ -6,6 +6,7 @@ use Comhon\EntityRequester\Interfaces\CacheableInterface;
 use Comhon\EntityRequester\Interfaces\EntitySchemaFactoryInterface;
 use Comhon\EntityRequester\Interfaces\EnumSchemaFactoryInterface;
 use Comhon\EntityRequester\Interfaces\RequestSchemaFactoryInterface;
+use LogicException;
 
 class EntityRequester
 {
@@ -49,7 +50,7 @@ class EntityRequester
         // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
-            : throw new \Exception('Entity schema factory must be instance of CacheableInterface to refresh cache');
+            : throw new LogicException('Entity schema factory must be instance of CacheableInterface to refresh cache');
     }
 
     /**
@@ -62,7 +63,7 @@ class EntityRequester
         // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
-            : throw new \Exception('Request schema factory must be instance of CacheableInterface to refresh cache');
+            : throw new LogicException('Request schema factory must be instance of CacheableInterface to refresh cache');
     }
 
     /**
@@ -75,6 +76,6 @@ class EntityRequester
         // @phpstan-ignore instanceof.alwaysTrue (factory may be rebound in the container to a non cacheable implementation)
         $factory instanceof CacheableInterface
             ? $factory->refresh($schemaId)
-            : throw new \Exception('Enum schema factory must be instance of CacheableInterface to refresh cache');
+            : throw new LogicException('Enum schema factory must be instance of CacheableInterface to refresh cache');
     }
 }

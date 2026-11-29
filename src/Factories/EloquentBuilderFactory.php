@@ -35,6 +35,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
+use LogicException;
 use ReflectionMethod;
 use ReflectionNamedType;
 
@@ -97,7 +98,7 @@ class EloquentBuilderFactory
             EntityCondition::class => $this->addEntityCondition($query, $filter, $and, $table, $jsonPathPrefix),
             MorphCondition::class => $this->addMorphEntityCondition($query, $filter, $and),
             Scope::class => $jsonPathPrefix !== null
-                ? throw new \Exception('Scopes are not supported inside non-relationship entity conditions')
+                ? throw new InvalidArgumentException('Scopes are not supported inside non-relationship entity conditions')
                 : $this->addScope($query, $filter, $and),
             default => throw new InvalidArgumentException('Unsupported condition class '.get_class($filter)),
         };
@@ -229,10 +230,10 @@ class EloquentBuilderFactory
         $isHas = $condition->getOperator() === EntityConditionOperator::Has;
 
         if (! $isHas && $filter) {
-            throw new \Exception("Operator 'has_not' with filter is not supported on non-relationship property '$propertyId'");
+            throw new InvalidArgumentException("Operator 'has_not' with filter is not supported on non-relationship property '$propertyId'");
         }
         if ($condition->getCountOperator() !== null || $condition->getCount() !== null) {
-            throw new \Exception("Options 'count_operator' and 'count' are not supported on non-relationship property '$propertyId'");
+            throw new InvalidArgumentException("Options 'count_operator' and 'count' are not supported on non-relationship property '$propertyId'");
         }
 
         if (empty($table)) {
@@ -273,7 +274,7 @@ class EloquentBuilderFactory
 
         $entityClasses = array_map(
             fn ($name) => $this->modelResolver->getClass($name)
-                ?? throw new \Exception("Entity '$name' is not a valid entity name"),
+                ?? throw new InvalidArgumentException("Entity '$name' is not a valid entity name"),
             $condition->getEntities()
         );
 
@@ -332,7 +333,7 @@ class EloquentBuilderFactory
             } elseif (is_a($typeName, BackedEnum::class, true)) {
                 $parameters[$index] = $typeName::from($parameters[$index]);
             } elseif (enum_exists($typeName)) {
-                throw new \Exception("enum '$typeName' must be backed");
+                throw new LogicException("enum '$typeName' must be backed");
             }
         }
 
@@ -385,7 +386,7 @@ class EloquentBuilderFactory
 
             $relation = $parentModel->query()->getRelation($segmentName);
             if ($relation instanceof MorphTo) {
-                throw new \Exception('MorphTo relations not managed for sorting');
+                throw new InvalidArgumentException('MorphTo relations not managed for sorting');
             }
 
             if (! ($relation instanceof HasOne
@@ -400,7 +401,7 @@ class EloquentBuilderFactory
         }
 
         if (empty($relations)) {
-            throw new \Exception("Invalid relationship sort on property '$property'");
+            throw new InvalidArgumentException("Invalid relationship sort on property '$property'");
         }
 
         // a relationship as last segment can only be counted
@@ -408,10 +409,10 @@ class EloquentBuilderFactory
         if (! $hasProperty) {
             $aggregation = ($relationshipSort['aggregation'] ?? null) === AggregationFunction::Count
                 ? AggregationFunction::Count
-                : throw new \Exception("Invalid sort on relationship '$property', only count aggregation is allowed without property");
+                : throw new InvalidArgumentException("Invalid sort on relationship '$property', only count aggregation is allowed without property");
         } else {
             $aggregation = $isToOne ? null : ($relationshipSort['aggregation']
-                ?? throw new \Exception("Invalid \"to many\" sort on property '$property', it must have an aggregation function"));
+                ?? throw new InvalidArgumentException("Invalid \"to many\" sort on property '$property', it must have an aggregation function"));
         }
 
         $filter = $relationshipSort['filter'] ?? null;
@@ -522,7 +523,7 @@ class EloquentBuilderFactory
     private function getLastJoin(QueryBuilder $query): JoinClause
     {
         return empty($query->joins)
-            ? throw new \LogicException('query has no join')
+            ? throw new LogicException('query has no join')
             : $query->joins[array_key_last($query->joins)];
     }
 }

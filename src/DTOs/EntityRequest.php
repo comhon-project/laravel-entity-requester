@@ -6,6 +6,7 @@ use Comhon\EntityRequester\Enums\AggregationFunction;
 use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Enums\OrderDirection;
 use Illuminate\Database\Eloquent\Model;
+use InvalidArgumentException;
 
 /**
  * @phpstan-type SortElement array{
@@ -25,7 +26,7 @@ class EntityRequest
     public function __construct(private string $modelClass)
     {
         if (! is_subclass_of($this->modelClass, Model::class)) {
-            throw new \Exception('model class must be instance of '.Model::class);
+            throw new InvalidArgumentException('model class must be instance of '.Model::class);
         }
     }
 
@@ -69,7 +70,7 @@ class EntityRequest
         foreach ($filters as $filter) {
             // @phpstan-ignore instanceof.alwaysTrue (PHP doesn't enforce array item types, runtime check is needed)
             if (! ($filter instanceof AbstractCondition)) {
-                throw new \Exception('each filters element must be instance of AbstractCondition');
+                throw new InvalidArgumentException('each filters element must be instance of AbstractCondition');
             }
             $this->filter->add($filter);
         }

@@ -21,6 +21,7 @@ use Comhon\EntityRequester\Exceptions\InvalidConditionOperatorException;
 use Comhon\EntityRequester\Exceptions\MalformedValueException;
 use Comhon\EntityRequester\Exceptions\MissingValueException;
 use Comhon\ModelResolverContract\ModelResolverInterface;
+use InvalidArgumentException;
 
 /**
  * @phpstan-import-type SortElement from EntityRequest
@@ -74,7 +75,7 @@ class Importer
         }
 
         if ($modelClass && $modelClass != $resolvedClass) {
-            throw new \Exception('entity and model class mismatch');
+            throw new InvalidArgumentException('entity and model class mismatch');
         }
 
         $entityRequest = new EntityRequest($resolvedClass);

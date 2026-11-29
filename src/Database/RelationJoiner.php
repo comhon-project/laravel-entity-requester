@@ -330,7 +330,7 @@ class RelationJoiner
             $leftOn = $relation->getQualifiedLocalKeyName();
             $rightOn = $relation->getQualifiedFirstKeyName();
         } else {
-            throw new \Exception('Unsupported relation type '.get_class($relation));
+            throw new InvalidArgumentException('Unsupported relation type '.get_class($relation));
         }
 
         return [
