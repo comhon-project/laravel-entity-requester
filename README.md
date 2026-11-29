@@ -44,8 +44,9 @@ use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 $entityRequest = EntityRequestValidator::validate($request->all());
 $results = EloquentBuilderFactory::fromEntityRequest($entityRequest)->get();
 
-// Or directly from inputs (skips authorization, use only with trusted sources)
-$results = EloquentBuilderFactory::fromInputs($request->all())->get();
+// Replay inputs that were already validated (e.g. a saved filter), skipping validation.
+// Never pass raw user input to fromInputs: it performs no authorization nor schema check.
+$results = EloquentBuilderFactory::fromInputs($savedFilter->payload)->get();
 ```
 
 ## Documentation

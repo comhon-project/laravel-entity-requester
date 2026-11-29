@@ -18,21 +18,24 @@ $results = $query->get();
 $paginated = $query->paginate(15);
 ```
 
-## From Raw Input (No Authorization)
+## From Trusted Input
 
-Skip the authorization step and build directly from an array:
+Build directly from a trusted array, skipping validation. Typical use cases:
+
+- inputs defined by your own code (internal jobs, admin commands)
+- an entity request saved in database after validation (see "Saving Requests for Later" in [Quick Start](../quick-start.md)), to avoid paying the validation cost again
 
 ```php
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 
 // Entity resolved from the "entity" field
-$query = EloquentBuilderFactory::fromInputs($request->all());
+$query = EloquentBuilderFactory::fromInputs($savedFilter->payload);
 
 // Entity resolved from provided model class
-$query = EloquentBuilderFactory::fromInputs($request->all(), User::class);
+$query = EloquentBuilderFactory::fromInputs($savedFilter->payload, User::class);
 ```
 
-> **Warning:** `fromInputs` only runs the Import step (structure parsing). It skips authorization and consistency checks. Use only with trusted input.
+> **Warning:** `fromInputs` only runs the Import step (structure parsing). It performs no authorization and no consistency check. **Never pass raw user input** (e.g. `$request->all()`) to it: use [validation](validation.md) followed by `fromEntityRequest()` for incoming requests.
 
 ## How Filters Map to Queries
 

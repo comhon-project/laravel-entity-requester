@@ -76,15 +76,15 @@ Content-Type: application/json
 
 This returns all users with a Gmail address who have at least 3 posts, sorted by email.
 
-## Shortcut: Skip Authorization
+## Shortcut: Skip Validation
 
-For trusted sources (internal jobs, admin commands), you can skip the authorization step:
+For trusted sources (internal jobs, admin commands), where the inputs are defined by your own code, you can skip the validation step:
 
 ```php
-$users = EloquentBuilderFactory::fromInputs($request->all())->get();
+$users = EloquentBuilderFactory::fromInputs($trustedInputs)->get();
 ```
 
-> **Warning:** `fromInputs` skips the request schema authorization check. Only use this with trusted input.
+> **Warning:** `fromInputs` skips authorization and schema consistency checks. **Never pass raw user input** (e.g. `$request->all()`) to it.
 
 ## Saving Requests for Later
 
