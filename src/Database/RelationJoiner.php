@@ -312,7 +312,7 @@ class RelationJoiner
      * @param  Relation<*, *, *>  $relation
      * @return array{string, string}
      */
-    public static function getjoinColumns(
+    public static function getJoinColumns(
         Relation $relation,
         ?string $aliasLeft = null,
         ?string $aliasRight = null

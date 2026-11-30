@@ -354,6 +354,6 @@ class RelationJoinerTest extends TestCase
         };
 
         $this->expectExceptionMessage('Unsupported relation type');
-        RelationJoiner::getjoinColumns($relation);
+        RelationJoiner::getJoinColumns($relation);
     }
 }

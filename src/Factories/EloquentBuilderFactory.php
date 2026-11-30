@@ -507,7 +507,7 @@ class EloquentBuilderFactory
             $relationQuery->where($morphColumn, $relation->getMorphClass());
         }
 
-        [$leftOn, $rightOn] = RelationJoiner::getjoinColumns($relation);
+        [$leftOn, $rightOn] = RelationJoiner::getJoinColumns($relation);
 
         // the relation query is used as derived table, it must expose the related columns and the join key
         $relatedColumns = Utils::unqualify($relation->getRelated()->getTable()).'.*';
