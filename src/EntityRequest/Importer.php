@@ -34,24 +34,19 @@ class Importer
         private ModelResolverInterface $modelResolver,
     ) {}
 
-    private function isOperatorSupported(ConditionOperator $operator): bool
+    private function isOperatorSupported(ConditionOperator $operator, string $driver): bool
     {
-        if ($operator === ConditionOperator::Ilike || $operator === ConditionOperator::NotIlike) {
-            $connectionName = config('database.default');
-            $driver = config("database.connections.{$connectionName}.driver");
-
-            return $driver === 'pgsql';
-        }
-
-        return true;
+        return $operator === ConditionOperator::Ilike || $operator === ConditionOperator::NotIlike
+            ? $driver === 'pgsql'
+            : true;
     }
 
     /**
      * @return ConditionOperator[]
      */
-    private function getSupportedOperators(): array
+    private function getSupportedOperators(string $driver): array
     {
-        return array_filter(ConditionOperator::cases(), fn ($op) => $this->isOperatorSupported($op));
+        return array_filter(ConditionOperator::cases(), fn ($op) => $this->isOperatorSupported($op, $driver));
     }
 
     /**
@@ -79,12 +74,15 @@ class Importer
         }
 
         $entityRequest = new EntityRequest($resolvedClass);
+        // relationship subqueries run on the root query connection, so the root driver applies to the whole request
+        $modelClass = $entityRequest->getModelClass();
+        $driver = (new $modelClass)->getConnection()->getDriverName();
 
         if (isset($data['filter'])) {
-            $entityRequest->setFilter($this->importFilter($data['filter'], ['filter']));
+            $entityRequest->setFilter($this->importFilter($data['filter'], ['filter'], $driver));
         }
         if (isset($data['sort'])) {
-            $entityRequest->setSort($this->importSort($data['sort'], ['sort']));
+            $entityRequest->setSort($this->importSort($data['sort'], ['sort'], $driver));
         }
 
         return $entityRequest;
@@ -93,7 +91,7 @@ class Importer
     /**
      * @param  Stack  $stack
      */
-    private function importFilter(mixed $filter, array $stack): AbstractCondition
+    private function importFilter(mixed $filter, array $stack, string $driver): AbstractCondition
     {
         if (! is_array($filter)) {
             throw new MalformedValueException(implode('.', $stack), 'array');
@@ -103,9 +101,9 @@ class Importer
         }
 
         return match ($filter['type']) {
-            ConditionType::Condition->value => $this->importCondition($filter, $stack),
-            ConditionType::Group->value => $this->importGroup($filter, $stack),
-            ConditionType::EntityCondition->value => $this->importEntityCondition($filter, $stack),
+            ConditionType::Condition->value => $this->importCondition($filter, $stack, $driver),
+            ConditionType::Group->value => $this->importGroup($filter, $stack, $driver),
+            ConditionType::EntityCondition->value => $this->importEntityCondition($filter, $stack, $driver),
             ConditionType::Scope->value => $this->importScope($filter, $stack),
             default => throw new EnumValueException($this->getStack('type', $stack), ConditionType::class)
         };
@@ -115,7 +113,7 @@ class Importer
      * @param  array<string, mixed>  $filter
      * @param  Stack  $stack
      */
-    private function importCondition(array $filter, array $stack): Condition
+    private function importCondition(array $filter, array $stack, string $driver): Condition
     {
         if (! isset($filter['property'])) {
             throw new MissingValueException($this->getStack('property', $stack));
@@ -126,11 +124,11 @@ class Importer
         $operator = ConditionOperator::Equal;
         if (isset($filter['operator'])) {
             if (! is_string($filter['operator'])) {
-                throw new InvalidConditionOperatorException($this->getStack('operator', $stack), $this->getSupportedOperators());
+                throw new InvalidConditionOperatorException($this->getStack('operator', $stack), $this->getSupportedOperators($driver));
             }
             $operator = ConditionOperator::tryFrom(strtolower($filter['operator']));
-            if (! $operator || ! $this->isOperatorSupported($operator)) {
-                throw new InvalidConditionOperatorException($this->getStack('operator', $stack), $this->getSupportedOperators());
+            if (! $operator || ! $this->isOperatorSupported($operator, $driver)) {
+                throw new InvalidConditionOperatorException($this->getStack('operator', $stack), $this->getSupportedOperators($driver));
             }
         }
         if (! array_key_exists('value', $filter)) {
@@ -161,7 +159,7 @@ class Importer
      * @param  array<string, mixed>  $filter
      * @param  Stack  $stack
      */
-    private function importGroup(array $filter, array $stack): Group
+    private function importGroup(array $filter, array $stack, string $driver): Group
     {
         if (! isset($filter['operator'])) {
             throw new MissingValueException($this->getStack('operator', $stack));
@@ -182,7 +180,7 @@ class Importer
             $stack[] = 'filters';
             foreach ($filter['filters'] as $key => $filter) {
                 $stack[] = $key;
-                $group->add($this->importFilter($filter, $stack));
+                $group->add($this->importFilter($filter, $stack, $driver));
                 array_pop($stack);
             }
         }
@@ -194,7 +192,7 @@ class Importer
      * @param  array<string, mixed>  $filter
      * @param  Stack  $stack
      */
-    private function importEntityCondition(array $filter, array $stack): EntityCondition
+    private function importEntityCondition(array $filter, array $stack, string $driver): EntityCondition
     {
         if (! isset($filter['property'])) {
             throw new MissingValueException($this->getStack('property', $stack));
@@ -232,7 +230,7 @@ class Importer
         $stack[] = 'filter';
 
         $importedFilter = isset($filter['filter'])
-            ? $this->importFilter($filter['filter'], $stack)
+            ? $this->importFilter($filter['filter'], $stack, $driver)
             : null;
 
         return ! empty($filter['entities'] ?? null)
@@ -299,7 +297,7 @@ class Importer
      * @param  Stack  $stack
      * @return list<SortElement>
      */
-    private function importSort(mixed $sort, array $stack): array
+    private function importSort(mixed $sort, array $stack, string $driver): array
     {
         if (! is_array($sort)) {
             throw new MalformedValueException('sort', 'array');
@@ -310,7 +308,7 @@ class Importer
                 throw new MalformedValueException($this->getStack($key, $stack), 'array');
             }
             $stack[] = $key;
-            $imported[] = $this->importSortElement($sortElement, $stack);
+            $imported[] = $this->importSortElement($sortElement, $stack, $driver);
             array_pop($stack);
         }
 
@@ -322,7 +320,7 @@ class Importer
      * @param  Stack  $stack
      * @return SortElement
      */
-    private function importSortElement(array $sort, array $stack): array
+    private function importSortElement(array $sort, array $stack, string $driver): array
     {
         if (! isset($sort['property'])) {
             throw new MissingValueException($this->getStack('property', $stack));
@@ -350,7 +348,7 @@ class Importer
                 throw new MalformedValueException($this->getStack('filter', $stack), 'array');
             }
             $stack[] = 'filter';
-            $builtSort['filter'] = $this->importFilter($sort['filter'], $stack);
+            $builtSort['filter'] = $this->importFilter($sort['filter'], $stack, $driver);
         }
         if (isset($sort['aggregation'])) {
             if (! is_string($sort['aggregation'])) {

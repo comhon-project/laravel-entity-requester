@@ -20,18 +20,28 @@ class EntityRequest
 {
     private ?AbstractCondition $filter = null;
 
-    /** @var list<SortElement> */
+    /**
+     * @var list<SortElement>
+     */
     private array $sort = [];
 
-    public function __construct(private string $modelClass)
+    /**
+     * @var class-string<Model>
+     */
+    private string $modelClass;
+
+    public function __construct(string $modelClass)
     {
-        if (! is_subclass_of($this->modelClass, Model::class)) {
+        if (! is_subclass_of($modelClass, Model::class)) {
             throw new InvalidArgumentException('model class must be instance of '.Model::class);
         }
+        $this->modelClass = $modelClass;
     }
 
     /**
      * get requested model fully qualified class name
+     *
+     * @return class-string<Model>
      */
     public function getModelClass(): string
     {

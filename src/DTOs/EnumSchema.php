@@ -4,7 +4,9 @@ namespace Comhon\EntityRequester\DTOs;
 
 class EnumSchema
 {
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     private array $data;
 
     /**

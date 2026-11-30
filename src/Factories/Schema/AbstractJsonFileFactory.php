@@ -19,7 +19,9 @@ use LogicException;
  */
 abstract class AbstractJsonFileFactory implements CacheableInterface, ResponsableInterface
 {
-    /** @var array<string, TSchema> */
+    /**
+     * @var array<string, TSchema>
+     */
     protected array $collection = [];
 
     private Repository $cache;

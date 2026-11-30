@@ -4,10 +4,14 @@ namespace Comhon\EntityRequester\DTOs;
 
 class RequestSchema
 {
-    /** @var array<string, mixed> */
+    /**
+     * @var array<string, mixed>
+     */
     private array $data;
 
-    /** @var array<string, RequestSchema> */
+    /**
+     * @var array<string, RequestSchema>
+     */
     private array $entities = [];
 
     /**

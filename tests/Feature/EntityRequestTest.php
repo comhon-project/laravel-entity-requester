@@ -15,6 +15,8 @@ use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Enums\OrderDirection;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Models\PgsqlUser;
+use Tests\Models\SqliteUser;
 use Tests\TestCase;
 
 class EntityRequestTest extends TestCase
@@ -617,5 +619,26 @@ class EntityRequestTest extends TestCase
                 'entities' => [123],
             ],
         ]);
+    }
+
+    public function test_import_ilike_uses_model_connection_driver()
+    {
+        config(['database.default' => 'mysql']);
+
+        $entityRequest = app(Importer::class)->import([
+            'filter' => ['type' => 'condition', 'property' => 'email', 'operator' => 'ilike', 'value' => 'gmail'],
+        ], PgsqlUser::class);
+
+        $this->assertEquals(ConditionOperator::Ilike, $entityRequest->getFilter()->getOperator());
+    }
+
+    public function test_import_ilike_rejected_on_non_pgsql_model_connection()
+    {
+        config(['database.default' => 'pgsql']);
+
+        $this->expectExceptionMessage("Property 'filter.operator' must use one of [=, <>, <, <=, >, >=, in, not_in, like, not_like, contains, not_contains, has_key, has_not_key] operators");
+        app(Importer::class)->import([
+            'filter' => ['type' => 'condition', 'property' => 'email', 'operator' => 'ilike', 'value' => 'gmail'],
+        ], SqliteUser::class);
     }
 }
