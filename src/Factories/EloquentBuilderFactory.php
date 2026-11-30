@@ -378,90 +378,43 @@ class EloquentBuilderFactory
      */
     private function addRelationshipSort(Builder $query, array $relationshipSort): void
     {
-        $property = $relationshipSort['property'];
-        $explodedProperty = explode('.', $property);
-        $parentModel = $query->getModel();
-        $relations = [];
-        $isToOne = true;
-
-        for ($i = 0; $i < count($explodedProperty); $i++) {
-            $segmentName = $explodedProperty[$i];
-
-            if (! $this->isRelation($parentModel, $segmentName)) {
-                break;
-            }
-
-            $relation = $parentModel->query()->getRelation($segmentName);
-            if ($relation instanceof MorphTo) {
-                throw new InvalidArgumentException('MorphTo relations not managed for sorting');
-            }
-
-            if (! ($relation instanceof HasOne
-                || $relation instanceof BelongsTo
-                || $relation instanceof HasOneThrough
-                || $relation instanceof MorphOne)) {
-                $isToOne = false;
-            }
-
-            $relations[] = $relation;
-            $parentModel = $relation->getRelated();
-        }
-
-        if (empty($relations)) {
-            throw new InvalidArgumentException("Invalid relationship sort on property '$property'"); // @codeCoverageIgnore
-        }
-
-        // a relationship as last segment can only be counted
-        $hasProperty = $i < count($explodedProperty);
-        if (! $hasProperty) {
-            $aggregation = ($relationshipSort['aggregation'] ?? null) === AggregationFunction::Count
-                ? AggregationFunction::Count
-                : throw new InvalidArgumentException("Invalid sort on relationship '$property', only count aggregation is allowed without property");
-        } else {
-            $aggregation = $isToOne
-                ? (isset($relationshipSort['aggregation']) ? throw new InvalidArgumentException("Invalid \"to one\" sort on property '$property', aggregation is not supported") : null)
-                : ($relationshipSort['aggregation']
-                    ?? throw new InvalidArgumentException("Invalid \"to many\" sort on property '$property', it must have an aggregation function"));
-        }
+        $segments = explode('.', $relationshipSort['property']);
+        $relations = $this->getSortRelations($query->getModel(), $segments);
+        $propertySegments = array_slice($segments, count($relations));
+        $hasProperty = ! empty($propertySegments);
+        $aggregation = $this->getSortAggregation($relationshipSort, $relations, $hasProperty);
 
         $filter = $relationshipSort['filter'] ?? null;
         // when the sorted property is inside an object, the filter applies inside this object
-        $filterJsonPath = implode('->', array_slice($explodedProperty, $i, -1)) ?: null;
+        $filterJsonPath = implode('->', array_slice($propertySegments, 0, -1)) ?: null;
+        $subQuery = $query->getQuery()->newQuery();
         $lastIndex = count($relations) - 1;
-        $subQuery = null;
-        $rootLeftOn = $sortKey = $valueTable = null;
+        $rootLeftOn = $sortKey = $valueTable = '';
 
+        // each relation is isolated in a derived table (ambiguous columns, relation order/limit...)
         foreach ($relations as $index => $relation) {
             [$relationQuery, $leftOn, $rightOn] = $this->getRelationSubQuery(
                 $relation,
                 $index === $lastIndex ? $filter : null,
                 $filterJsonPath,
             );
-
-            // each relation is isolated in a derived table (ambiguous columns, relation order/limit...)
             $alias = Utils::generateAlias('sub_'.Utils::unqualify($relation->getRelated()->getTable()));
-            if ($subQuery === null) {
-                $subQuery = $query->getQuery()->newQuery()->fromSub($relationQuery, $alias);
+
+            if ($index === 0) {
+                $subQuery->fromSub($relationQuery, $alias);
                 $rootLeftOn = $leftOn;
                 $sortKey = Utils::qualify($rightOn, $alias);
             } else {
-                $subQuery->joinSub(
-                    $relationQuery,
-                    $alias,
-                    Utils::qualify($leftOn, $valueTable),
-                    '=',
-                    Utils::qualify($rightOn, $alias),
-                );
+                $subQuery->joinSub($relationQuery, $alias, Utils::qualify($leftOn, $valueTable), '=', Utils::qualify($rightOn, $alias));
             }
             $valueTable = $alias;
         }
 
-        $sortProperty = implode('->', array_slice($explodedProperty, $i));
-        $valueColumn = "{$valueTable}.{$sortProperty}";
+        $valueColumn = $valueTable.'.'.implode('->', $propertySegments);
         $grammar = $query->getQuery()->getGrammar();
-        $aggregatedValue = $hasProperty ? $grammar->wrap($valueColumn) : '*';
 
         if ($aggregation) {
+            $aggregatedValue = $hasProperty ? $grammar->wrap($valueColumn) : '*';
             $subQuery->select("$sortKey as sort_key")
                 // @phpstan-ignore argument.type (built from grammar wrapped columns and enum values, no user input)
                 ->selectRaw("{$aggregation->value}({$aggregatedValue}) as {$grammar->wrap('sort_value')}")
@@ -481,6 +434,67 @@ class EloquentBuilderFactory
         }
         // @phpstan-ignore argument.type (built from grammar wrapped columns and enum values, no user input)
         $query->orderByRaw("$sortValue {$relationshipSort['order']->value}");
+    }
+
+    /**
+     * Get the relations matching the leading segments of the sorted property.
+     *
+     * @param  list<string>  $segments
+     * @return non-empty-list<Relation<*, *, *>>
+     */
+    private function getSortRelations(Model $model, array $segments): array
+    {
+        $relations = [];
+
+        foreach ($segments as $segment) {
+            if (! $this->isRelation($model, $segment)) {
+                break;
+            }
+            $relation = $model->query()->getRelation($segment);
+            if ($relation instanceof MorphTo) {
+                throw new InvalidArgumentException('MorphTo relations not managed for sorting');
+            }
+            $relations[] = $relation;
+            $model = $relation->getRelated();
+        }
+
+        return $relations
+            ?: throw new InvalidArgumentException("Invalid relationship sort on property '".implode('.', $segments)."'"); // @codeCoverageIgnore
+    }
+
+    /**
+     * @param  SortElement  $relationshipSort
+     * @param  list<Relation<*, *, *>>  $relations
+     */
+    private function getSortAggregation(array $relationshipSort, array $relations, bool $hasProperty): ?AggregationFunction
+    {
+        $property = $relationshipSort['property'];
+        $aggregation = $relationshipSort['aggregation'] ?? null;
+
+        // a relationship as last segment can only be counted
+        if (! $hasProperty) {
+            return $aggregation === AggregationFunction::Count
+                ? $aggregation
+                : throw new InvalidArgumentException("Invalid sort on relationship '$property', only count aggregation is allowed without property");
+        }
+
+        foreach ($relations as $relation) {
+            $isToOne = $relation instanceof HasOne
+                || $relation instanceof BelongsTo
+                || $relation instanceof HasOneThrough
+                || $relation instanceof MorphOne;
+
+            if (! $isToOne) {
+                return $aggregation
+                    ?? throw new InvalidArgumentException("Invalid \"to many\" sort on property '$property', it must have an aggregation function");
+            }
+        }
+
+        if ($aggregation !== null) {
+            throw new InvalidArgumentException("Invalid \"to one\" sort on property '$property', aggregation is not supported");
+        }
+
+        return null;
     }
 
     /**
