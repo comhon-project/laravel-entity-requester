@@ -4,6 +4,8 @@ namespace Tests\Feature\Feature;
 
 use App\Enums\Fruit;
 use App\Models\Purchase;
+use App\Models\User;
+use Comhon\EntityRequester\DTOs\AbstractCondition;
 use Comhon\EntityRequester\DTOs\Condition;
 use Comhon\EntityRequester\DTOs\EntityCondition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
@@ -15,6 +17,7 @@ use Comhon\EntityRequester\Exceptions\NotFiltrableException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
 use Comhon\EntityRequester\Exceptions\NotSortableException;
 use Comhon\EntityRequester\Interfaces\EntityRequestAuthorizerInterface;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class AuthorizerTest extends TestCase
@@ -556,5 +559,15 @@ class AuthorizerTest extends TestCase
                 'filter' => ['type' => 'condition', 'property' => 'id', 'value' => 1],
             ]],
         ]));
+    }
+
+    public function test_authorize_unsupported_condition_class()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new class extends AbstractCondition {});
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported condition class');
+        app(EntityRequestAuthorizerInterface::class)->authorize($entityRequest);
     }
 }

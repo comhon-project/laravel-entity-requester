@@ -17,7 +17,9 @@ use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
 use Comhon\EntityRequester\Exceptions\InvalidRelationshipSortException;
 use Comhon\EntityRequester\Exceptions\InvalidScopeParametersException;
+use Comhon\EntityRequester\Exceptions\InvalidSortOptionException;
 use Comhon\EntityRequester\Exceptions\InvalidToManySortException;
+use Comhon\EntityRequester\Exceptions\InvalidToOneSortException;
 use Comhon\EntityRequester\Exceptions\MorphEntitiesRequiredException;
 use Comhon\EntityRequester\Exceptions\NonTraversablePropertyException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
@@ -267,12 +269,17 @@ class ConsistencyChecker
     {
         $segments = explode('.', $sortElement['property']);
         $currentSchema = $schema;
+        $insideObject = false;
+        $throughRelationship = false;
         $isToOne = true;
 
         foreach ($segments as $i => $segment) {
             $property = $currentSchema->getProperty($segment);
             if (! $property) {
                 throw new PropertyNotFoundException($segment, $currentSchema->getId());
+            }
+            if ($property['type'] === 'relationship') {
+                $throughRelationship = true;
             }
 
             if ($i < count($segments) - 1) {
@@ -284,7 +291,13 @@ class ConsistencyChecker
                     $isToOne = false;
                 }
                 $currentSchema = $this->entitySchemaFactory->get($property['entity']);
+                $insideObject = $property['type'] === 'object';
             }
+        }
+
+        // filter and aggregation select the related values to sort on, without relationship there is a single value
+        if (! $throughRelationship && (isset($sortElement['filter']) || isset($sortElement['aggregation']))) {
+            throw new InvalidSortOptionException($sortElement['property']);
         }
 
         // a relationship as last segment can only be counted
@@ -298,10 +311,12 @@ class ConsistencyChecker
             $currentSchema = $this->entitySchemaFactory->get($property['entity']);
         } elseif (! $isToOne && ! isset($sortElement['aggregation'])) {
             throw new InvalidToManySortException($sortElement['property']);
+        } elseif ($isToOne && isset($sortElement['aggregation'])) {
+            throw new InvalidToOneSortException($sortElement['property']);
         }
 
         if (isset($sortElement['filter'])) {
-            $this->validateFilter($sortElement['filter'], $currentSchema, false);
+            $this->validateFilter($sortElement['filter'], $currentSchema, $insideObject);
         }
     }
 }

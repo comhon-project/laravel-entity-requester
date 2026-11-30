@@ -126,6 +126,8 @@ Apply a filter before aggregating:
 
 Sort users by the maximum post name among their posts that start with "public".
 
+When the sorted property is inside an object (e.g. `friends.metadata.label`), the filter applies to this object: its properties are resolved inside `metadata`, and scopes and morph conditions are not supported.
+
 ## Natural Sort
 
 The entity schema can define a `natural_sort` field to describe the entity's natural ordering:
@@ -144,5 +146,8 @@ This is a schema metadata field — it is **not** automatically applied as a def
 ## Constraints
 
 - Sorting on a **to-many** relationship property without an `aggregation` throws `InvalidToManySortException`
+- Sorting on a **to-one** relationship property with an `aggregation` throws `InvalidToOneSortException`
 - Sorting on a relationship without property (e.g. `posts`) only accepts the `count` aggregation, otherwise it throws `InvalidRelationshipSortException`
+- `filter` and `aggregation` are only accepted on sorts through a relationship, otherwise it throws `InvalidSortOptionException`
 - The property path must be traversable (all intermediate properties must be relationships or objects). Non-traversable properties throw `NonTraversablePropertyException`.
+- A relationship used in a sort must not order by a column computed in its own select (e.g. `withCount` then `orderBy('tags_count')`), it produces invalid SQL on MySQL and PostgreSQL.

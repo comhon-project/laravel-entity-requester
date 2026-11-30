@@ -3,8 +3,10 @@
 namespace Tests\Feature\Feature;
 
 use App\Enums\Fruit;
+use App\Models\Post;
 use App\Models\Purchase;
 use App\Models\User;
+use Comhon\EntityRequester\DTOs\AbstractCondition;
 use Comhon\EntityRequester\DTOs\Condition;
 use Comhon\EntityRequester\DTOs\EntityCondition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
@@ -22,12 +24,15 @@ use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
 use Comhon\EntityRequester\Exceptions\InvalidRelationshipSortException;
 use Comhon\EntityRequester\Exceptions\InvalidScopeParametersException;
+use Comhon\EntityRequester\Exceptions\InvalidSortOptionException;
 use Comhon\EntityRequester\Exceptions\InvalidToManySortException;
+use Comhon\EntityRequester\Exceptions\InvalidToOneSortException;
 use Comhon\EntityRequester\Exceptions\MorphEntitiesRequiredException;
 use Comhon\EntityRequester\Exceptions\NonTraversablePropertyException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
 use Comhon\EntityRequester\Exceptions\PropertyNotFoundException;
 use Comhon\EntityRequester\Exceptions\UnknownMorphEntityException;
+use InvalidArgumentException;
 use Tests\TestCase;
 
 class ConsistencyCheckerTest extends TestCase
@@ -472,6 +477,53 @@ class ConsistencyCheckerTest extends TestCase
 
         $entityRequest = new EntityRequest(Purchase::class);
         $entityRequest->addSort('buyer', OrderDirection::Asc, null, AggregationFunction::Count);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_scope_in_sort_filter_inside_object_throws()
+    {
+        $this->expectException(InvalidEntityConditionException::class);
+        $this->expectExceptionMessage('Scopes are not supported inside non-relationship entity conditions');
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('friends.metadata.label', OrderDirection::Asc, new Scope('validated'), AggregationFunction::Max);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_filter_on_sort_without_relationship_throws()
+    {
+        $this->expectException(InvalidSortOptionException::class);
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('metadata.label', OrderDirection::Asc, new Condition('label', ConditionOperator::NotEqual, 'z'));
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_aggregation_on_sort_without_relationship_throws()
+    {
+        $this->expectException(InvalidSortOptionException::class);
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->addSort('email', OrderDirection::Asc, null, AggregationFunction::Max);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_aggregation_on_to_one_sort_throws()
+    {
+        $this->expectException(InvalidToOneSortException::class);
+
+        $entityRequest = new EntityRequest(Post::class);
+        $entityRequest->addSort('owner.email', OrderDirection::Asc, null, AggregationFunction::Max);
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_unsupported_condition_class_throws()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new class extends AbstractCondition {});
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported condition class');
         $this->checker()->validate($entityRequest);
     }
 }

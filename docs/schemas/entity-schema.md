@@ -69,14 +69,14 @@ Each property is an object with the following fields:
 |-------|------|----------|-------------|
 | `id` | `string` | yes | Property name (matches column name or relation method) |
 | `type` | `string` | yes | Data type (see below) |
-| `nullable` | `bool` | yes (for non-relationship) | Whether the value can be null |
+| `nullable` | `bool` | conditional | Whether the value can be null. Required for non-relationship properties |
 | `enum` | `string` | no | Reference to an enum schema id |
-| `entity` | `string` | no | Reference to another entity (for object/relationship types) |
-| `relationship_type` | `string` | no | Laravel relationship type (for relationship properties) |
+| `entity` | `string` | conditional | Reference to another entity (for object/relationship types). Required for relationships, except morph_to |
+| `relationship_type` | `string` | conditional | Laravel relationship type. Required for relationships |
 | `items` | `object` | no | Item type definition (for array properties) |
-| `morph_type` | `string` | no | Morph type column name (for morph_to) |
-| `entities` | `array` | no | Allowed morph entity names (for morph_to) |
-| `foreign_key` | `string` | no | Foreign key column name (for belongs_to) |
+| `morph_type` | `string` | conditional | Morph type column name. Required for morph_to |
+| `entities` | `array` | conditional | Allowed morph entity names. Required for morph_to |
+| `foreign_key` | `string` | conditional | Foreign key column name. Required for belongs_to and morph_to |
 
 ### Supported Types
 

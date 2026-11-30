@@ -7,8 +7,11 @@ use App\Models\Purchase;
 use App\Models\User;
 use Comhon\EntityRequester\Database\AliasCounter;
 use Comhon\EntityRequester\Database\RelationJoiner;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use ReflectionClass;
+use stdClass;
 use Tests\TestCase;
 
 class RelationJoinerTest extends TestCase
@@ -315,5 +318,42 @@ class RelationJoinerTest extends TestCase
 
         // just verify that query doesn't throw exception
         $query->get();
+    }
+
+    public function test_joins_morph_to_with_morph_class_not_model()
+    {
+        $relation = (new Purchase)->buyer();
+        $query = Purchase::query();
+
+        $this->expectExceptionMessage('$morphToTarget argument must be a model class');
+        RelationJoiner::leftJoinRelation($query, $relation, null, stdClass::class);
+    }
+
+    public function test_join_columns_unsupported_relation()
+    {
+        $relation = new class(User::query(), new User) extends Relation
+        {
+            public function addConstraints() {}
+
+            public function addEagerConstraints(array $models) {}
+
+            public function initRelation(array $models, $relation)
+            {
+                return $models;
+            }
+
+            public function match(array $models, EloquentCollection $results, $relation)
+            {
+                return $models;
+            }
+
+            public function getResults()
+            {
+                return null;
+            }
+        };
+
+        $this->expectExceptionMessage('Unsupported relation type');
+        RelationJoiner::getjoinColumns($relation);
     }
 }

@@ -6,7 +6,13 @@ class Utils
 {
     public static function generateAlias(string $table): string
     {
-        return "alias_{$table}_".(AliasCounter::increment());
+        return 'alias_'.self::unqualify($table).'_'.(AliasCounter::increment());
+    }
+
+    /** Remove the schema/database prefix of a table or column name. */
+    public static function unqualify(string $name): string
+    {
+        return substr((string) strrchr('.'.$name, '.'), 1);
     }
 
     public static function qualify(string $column, ?string $table): string
@@ -15,14 +21,6 @@ class Utils
             return $column;
         }
 
-        $exploded = explode('.', $column);
-
-        if (count($exploded) == 1) {
-            array_unshift($exploded, $table);
-        } else {
-            $exploded[0] = $table;
-        }
-
-        return implode('.', $exploded);
+        return $table.'.'.self::unqualify($column);
     }
 }

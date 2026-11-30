@@ -26,4 +26,14 @@ class DatabaseUtilsTest extends TestCase
     {
         $this->assertEquals('alias.column', Utils::qualify('table.column', 'alias'));
     }
+
+    public function test_replaces_the_table_and_schema_with_the_alias()
+    {
+        $this->assertEquals('alias.column', Utils::qualify('schema.table.column', 'alias'));
+    }
+
+    public function test_generate_alias_without_schema()
+    {
+        $this->assertStringStartsWith('alias_posts_', Utils::generateAlias('schema.posts'));
+    }
 }

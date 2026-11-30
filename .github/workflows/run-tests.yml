@@ -99,6 +99,13 @@ jobs:
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
           coverage: none
 
+      - name: Allow end-of-life Laravel versions
+        # Laravel 11 is end-of-life with unpatched advisories, exempt laravel/framework only on its rows
+        if: startsWith(matrix.laravel, '11.')
+        shell: bash
+        run: |
+          composer config policy.advisories.ignore --json '{"laravel/framework": "End-of-life release line, tested on purpose"}'
+
       - name: Install dependencies
         run: |
           composer require "laravel/framework:${{ matrix.laravel }}" "orchestra/testbench:${{ matrix.testbench }}" "nesbot/carbon:${{ matrix.carbon }}" --no-interaction --no-update
@@ -175,6 +182,13 @@ jobs:
           php-version: ${{ matrix.php }}
           extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
           coverage: none
+
+      - name: Allow end-of-life Laravel versions
+        # Laravel 11 is end-of-life with unpatched advisories, exempt laravel/framework only on its rows
+        if: startsWith(matrix.laravel, '11.')
+        shell: bash
+        run: |
+          composer config policy.advisories.ignore --json '{"laravel/framework": "End-of-life release line, tested on purpose"}'
 
       - name: Install dependencies
         run: |

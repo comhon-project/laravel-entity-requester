@@ -3,9 +3,11 @@
 namespace Tests\Feature\Feature;
 
 use App\Enums\Fruit;
+use App\Enums\NotBacked;
 use App\Models\Purchase;
 use App\Models\User;
 use Comhon\EntityRequester\Database\AliasCounter;
+use Comhon\EntityRequester\DTOs\AbstractCondition;
 use Comhon\EntityRequester\DTOs\Condition;
 use Comhon\EntityRequester\DTOs\EntityCondition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
@@ -17,6 +19,9 @@ use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope as EloquentScope;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -172,17 +177,17 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "posts"."owner_id" as "sort_key", max("posts"."name") as "sort_value" from "posts" '.
-            'where ("posts"."name" = \'public\') '.
-            'group by "posts"."owner_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
+            'left join (select "alias_sub_posts_1"."owner_id" as "sort_key", max("alias_sub_posts_1"."name") as "sort_value" from (select "posts".* from "posts" '.
+            'where ("posts"."name" = \'public\')) as "alias_sub_posts_1" '.
+            'group by "alias_sub_posts_1"."owner_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
             'where ("users"."email" = \'john.doe@gmail.com\' and ("comment" = \'foo-123.321-apple\') and (exists (select * from "posts" '.
             'where "users"."id" = "posts"."owner_id") or (select count(*) from "posts" '.
             'where "users"."id" = "posts"."owner_id") < 5 or not exists (select * from "users" as "laravel_reserved_0" '.
             'inner join "friendships" '.
             'on "laravel_reserved_0"."id" = "friendships"."to_id" '.
             'where "users"."id" = "friendships"."from_id" and "laravel_reserved_0"."first_name" = \'john\'))) '.
-            'order by "alias_sort_1"."sort_value" desc, "birth_date" asc'
+            'order by "alias_sort_2"."sort_value" desc, "birth_date" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -578,14 +583,14 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "purchases"."buyer_id" as "sort_key", count("purchases"."amount") as "sort_value" from "purchases" '.
+            'left join (select "alias_sub_purchases_1"."buyer_id" as "sort_key", count("alias_sub_purchases_1"."amount") as "sort_value" from (select "purchases".* from "purchases" '.
             'where "purchases"."buyer_type" = \'user\' and exists (select * from "tags" '.
             'inner join "taggables" '.
             'on "tags"."id" = "taggables"."tag_id" '.
-            'where "purchases"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = \'purchase\' and "tags"."name" = \'foo\') '.
-            'group by "purchases"."buyer_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'where "purchases"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = \'purchase\' and "tags"."name" = \'foo\')) as "alias_sub_purchases_1" '.
+            'group by "alias_sub_purchases_1"."buyer_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
+            'order by coalesce("alias_sort_2"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -606,9 +611,9 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "posts".* from "posts" '.
-            'left join (select "users"."id" as "sort_key", "users"."email" as "sort_value" from "users") as "alias_sort_1" '.
-            'on "posts"."owner_id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'left join (select "alias_sub_users_1"."id" as "sort_key", "alias_sub_users_1"."email" as "sort_value" from (select "users".* from "users") as "alias_sub_users_1") as "alias_sort_2" '.
+            'on "posts"."owner_id" = "alias_sort_2"."sort_key" '.
+            'order by "alias_sort_2"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -633,10 +638,10 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "posts".* from "posts" '.
-            'left join (select "users"."id" as "sort_key", "users"."email" as "sort_value" from "users" '.
-            'where ("name" = \'validated\')) as "alias_sort_1" '.
-            'on "posts"."owner_id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'left join (select "alias_sub_users_1"."id" as "sort_key", "alias_sub_users_1"."email" as "sort_value" from (select "users".* from "users" '.
+            'where ("name" = \'validated\')) as "alias_sub_users_1") as "alias_sort_2" '.
+            'on "posts"."owner_id" = "alias_sort_2"."sort_key" '.
+            'order by "alias_sort_2"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -658,10 +663,10 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "posts"."owner_id" as "sort_key", count("posts"."name") as "sort_value" from "posts" '.
-            'group by "posts"."owner_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'left join (select "alias_sub_posts_1"."owner_id" as "sort_key", count("alias_sub_posts_1"."name") as "sort_value" from (select "posts".* from "posts") as "alias_sub_posts_1" '.
+            'group by "alias_sub_posts_1"."owner_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
+            'order by coalesce("alias_sort_2"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -683,11 +688,11 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "posts"."owner_id" as "sort_key", count("posts"."name") as "sort_value" from "posts" '.
-            'where "posts"."name" = \'public\' '.
-            'group by "posts"."owner_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'left join (select "alias_sub_posts_1"."owner_id" as "sort_key", count("alias_sub_posts_1"."name") as "sort_value" from (select "posts".* from "posts" '.
+            'where "posts"."name" = \'public\') as "alias_sub_posts_1" '.
+            'group by "alias_sub_posts_1"."owner_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
+            'order by coalesce("alias_sort_2"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -709,11 +714,11 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "purchases"."buyer_id" as "sort_key", sum("purchases"."amount") as "sort_value" from "purchases" '.
-            'where "purchases"."buyer_type" = \'user\' '.
-            'group by "purchases"."buyer_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'left join (select "alias_sub_purchases_1"."buyer_id" as "sort_key", sum("alias_sub_purchases_1"."amount") as "sort_value" from (select "purchases".* from "purchases" '.
+            'where "purchases"."buyer_type" = \'user\') as "alias_sub_purchases_1" '.
+            'group by "alias_sub_purchases_1"."buyer_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
+            'order by "alias_sort_2"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -739,11 +744,11 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "purchases"."buyer_id" as "sort_key", sum("purchases"."amount") as "sort_value" from "purchases" '.
-            'where "purchases"."buyer_type" = \'user\' and ("purchases"."amount" >= 1000) '.
-            'group by "purchases"."buyer_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'left join (select "alias_sub_purchases_1"."buyer_id" as "sort_key", sum("alias_sub_purchases_1"."amount") as "sort_value" from (select "purchases".* from "purchases" '.
+            'where "purchases"."buyer_type" = \'user\' and ("purchases"."amount" >= 1000)) as "alias_sub_purchases_1" '.
+            'group by "alias_sub_purchases_1"."buyer_id") as "alias_sort_2" '.
+            'on "users"."id" = "alias_sort_2"."sort_key" '.
+            'order by "alias_sort_2"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -765,12 +770,12 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "friendships"."from_id" as "sort_key", count("users"."id") as "sort_value" from "users" '.
+            'left join (select "alias_sub_users_2"."alias_from_id_1" as "sort_key", count("alias_sub_users_2"."id") as "sort_value" from (select "users".*, "friendships"."from_id" as "alias_from_id_1" from "users" '.
             'inner join "friendships" '.
-            'on "users"."id" = "friendships"."to_id" '.
-            'group by "friendships"."from_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'on "users"."id" = "friendships"."to_id") as "alias_sub_users_2" '.
+            'group by "alias_sub_users_2"."alias_from_id_1") as "alias_sort_3" '.
+            'on "users"."id" = "alias_sort_3"."sort_key" '.
+            'order by coalesce("alias_sort_3"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -796,13 +801,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "friendships"."from_id" as "sort_key", count("users"."id") as "sort_value" from "users" '.
+            'left join (select "alias_sub_users_2"."alias_from_id_1" as "sort_key", count("alias_sub_users_2"."id") as "sort_value" from (select "users".*, "friendships"."from_id" as "alias_from_id_1" from "users" '.
             'inner join "friendships" '.
             'on "users"."id" = "friendships"."to_id" '.
-            'where ("name" = \'validated\') '.
-            'group by "friendships"."from_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'where ("name" = \'validated\')) as "alias_sub_users_2" '.
+            'group by "alias_sub_users_2"."alias_from_id_1") as "alias_sort_3" '.
+            'on "users"."id" = "alias_sort_3"."sort_key" '.
+            'order by coalesce("alias_sort_3"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -824,12 +829,12 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "posts".* from "posts" '.
-            'left join (select "taggables"."taggable_id" as "sort_key", avg("tags"."id") as "sort_value" from "tags" '.
+            'left join (select "alias_sub_tags_2"."alias_taggable_id_1" as "sort_key", avg("alias_sub_tags_2"."id") as "sort_value" from (select "tags".*, "taggables"."taggable_id" as "alias_taggable_id_1" from "tags" '.
             'inner join "taggables" '.
-            'on "tags"."id" = "taggables"."tag_id" and "taggables"."taggable_type" = \'post\' '.
-            'group by "taggables"."taggable_id") as "alias_sort_1" '.
-            'on "posts"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'on "tags"."id" = "taggables"."tag_id" and "taggables"."taggable_type" = \'post\') as "alias_sub_tags_2" '.
+            'group by "alias_sub_tags_2"."alias_taggable_id_1") as "alias_sort_3" '.
+            'on "posts"."id" = "alias_sort_3"."sort_key" '.
+            'order by "alias_sort_3"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -851,13 +856,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "posts".* from "posts" '.
-            'left join (select "taggables"."taggable_id" as "sort_key", avg("tags"."id") as "sort_value" from "tags" '.
+            'left join (select "alias_sub_tags_2"."alias_taggable_id_1" as "sort_key", avg("alias_sub_tags_2"."id") as "sort_value" from (select "tags".*, "taggables"."taggable_id" as "alias_taggable_id_1" from "tags" '.
             'inner join "taggables" '.
             'on "tags"."id" = "taggables"."tag_id" and "taggables"."taggable_type" = \'post\' '.
-            'where "tags"."name" = \'public\' '.
-            'group by "taggables"."taggable_id") as "alias_sort_1" '.
-            'on "posts"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'where "tags"."name" = \'public\') as "alias_sub_tags_2" '.
+            'group by "alias_sub_tags_2"."alias_taggable_id_1") as "alias_sort_3" '.
+            'on "posts"."id" = "alias_sort_3"."sort_key" '.
+            'order by "alias_sort_3"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -885,13 +890,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "tags".* from "tags" '.
-            'left join (select "taggables"."tag_id" as "sort_key", min("posts"."name") as "sort_value" from "posts" '.
+            'left join (select "alias_sub_posts_2"."alias_tag_id_1" as "sort_key", min("alias_sub_posts_2"."name") as "sort_value" from (select "posts".*, "taggables"."tag_id" as "alias_tag_id_1" from "posts" '.
             'inner join "taggables" '.
             'on "posts"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = \'post\' '.
-            'where "posts"."name" = \'public\' '.
-            'group by "taggables"."tag_id") as "alias_sort_1" '.
-            'on "tags"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'where "posts"."name" = \'public\') as "alias_sub_posts_2" '.
+            'group by "alias_sub_posts_2"."alias_tag_id_1") as "alias_sort_3" '.
+            'on "tags"."id" = "alias_sort_3"."sort_key" '.
+            'order by "alias_sort_3"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -917,13 +922,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "tags".* from "tags" '.
-            'left join (select "taggables"."tag_id" as "sort_key", min("posts"."name") as "sort_value" from "posts" '.
+            'left join (select "alias_sub_posts_2"."alias_tag_id_1" as "sort_key", min("alias_sub_posts_2"."name") as "sort_value" from (select "posts".*, "taggables"."tag_id" as "alias_tag_id_1" from "posts" '.
             'inner join "taggables" '.
             'on "posts"."id" = "taggables"."taggable_id" and "taggables"."taggable_type" = \'post\' '.
-            'where ("posts"."name" = \'validated\') '.
-            'group by "taggables"."tag_id") as "alias_sort_1" '.
-            'on "tags"."id" = "alias_sort_1"."sort_key" '.
-            'order by "alias_sort_1"."sort_value" asc'
+            'where ("posts"."name" = \'validated\')) as "alias_sub_posts_2" '.
+            'group by "alias_sub_posts_2"."alias_tag_id_1") as "alias_sort_3" '.
+            'on "tags"."id" = "alias_sort_3"."sort_key" '.
+            'order by "alias_sort_3"."sort_value" asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -951,13 +956,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "users"."parent_id" as "sort_key", count("posts"."name") as "sort_value" from "posts" '.
+            'left join (select "alias_sub_posts_2"."alias_parent_id_1" as "sort_key", count("alias_sub_posts_2"."name") as "sort_value" from (select "posts".*, "users"."parent_id" as "alias_parent_id_1" from "posts" '.
             'inner join "users" '.
             'on "users"."id" = "posts"."owner_id" '.
-            'where "posts"."name" = \'foo\' '.
-            'group by "users"."parent_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'where "posts"."name" = \'foo\') as "alias_sub_posts_2" '.
+            'group by "alias_sub_posts_2"."alias_parent_id_1") as "alias_sort_3" '.
+            'on "users"."id" = "alias_sort_3"."sort_key" '.
+            'order by coalesce("alias_sort_3"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -983,13 +988,13 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
-            'left join (select "users"."parent_id" as "sort_key", count("posts"."name") as "sort_value" from "posts" '.
+            'left join (select "alias_sub_posts_2"."alias_parent_id_1" as "sort_key", count("alias_sub_posts_2"."name") as "sort_value" from (select "posts".*, "users"."parent_id" as "alias_parent_id_1" from "posts" '.
             'inner join "users" '.
             'on "users"."id" = "posts"."owner_id" '.
-            'where ("posts"."name" = \'validated\') '.
-            'group by "users"."parent_id") as "alias_sort_1" '.
-            'on "users"."id" = "alias_sort_1"."sort_key" '.
-            'order by coalesce("alias_sort_1"."sort_value", 0) asc'
+            'where ("posts"."name" = \'validated\')) as "alias_sub_posts_2" '.
+            'group by "alias_sub_posts_2"."alias_parent_id_1") as "alias_sort_3" '.
+            'on "users"."id" = "alias_sort_3"."sort_key" '.
+            'order by coalesce("alias_sort_3"."sort_value", 0) asc'
         );
         $this->assertEquals($rawSql, $query->toRawSql());
 
@@ -1047,7 +1052,7 @@ class EloquentBuilderFactoryTest extends TestCase
             'from (select "users".*, "friendships"."from_id" as "alias_from_id_1" from "users" '.
             'inner join "friendships" '.
             'on "users"."id" = "friendships"."to_id") as "alias_sub_users_2" '.
-            'inner join (select * from "posts") as "alias_sub_posts_3" '.
+            'inner join (select "posts".* from "posts") as "alias_sub_posts_3" '.
             'on "alias_sub_users_2"."id" = "alias_sub_posts_3"."owner_id" '.
             'inner join (select "tags".*, "taggables"."taggable_id" as "alias_taggable_id_4" from "tags" '.
             'inner join "taggables" '.
@@ -1338,18 +1343,9 @@ class EloquentBuilderFactoryTest extends TestCase
             ],
         ]);
 
-        $connectionName = config('database.default');
-        $driver = config("database.connections.{$connectionName}.driver");
-
-        if ($driver === 'sqlite') {
-            $rawSql = 'select * from "users" order by json_extract("metadata", \'$."address"."city"\') asc';
-        } elseif ($driver === 'pgsql') {
-            $rawSql = 'select * from "users" order by "metadata"->\'address\'->>\'city\' asc';
-        } elseif ($driver === 'mariadb') {
-            $rawSql = 'select * from `users` order by json_value(`metadata`, \'$."address"."city"\') asc';
-        } else {
-            $rawSql = 'select * from `users` order by json_unquote(json_extract(`metadata`, \'$."address"."city"\')) asc';
-        }
+        // the JSON selector depends on the driver and on the Laravel version (e.g. json_value() on MariaDB since Laravel 12)
+        $value = DB::connection()->getQueryGrammar()->wrap('metadata->address->city');
+        $rawSql = str_replace('VALUE', $value, $this->getRawSqlAccordingDriver('select * from "users" order by VALUE asc'));
         $this->assertEquals($rawSql, $query->toRawSql());
 
         // just verify that query works and doesn't throw exception
@@ -1368,23 +1364,13 @@ class EloquentBuilderFactoryTest extends TestCase
             ],
         ]);
 
-        $connectionName = config('database.default');
-        $driver = config("database.connections.{$connectionName}.driver");
-
-        if ($driver === 'sqlite') {
-            $value = 'json_extract("alias_sub_users_2"."metadata", \'$."address"."city"\')';
-        } elseif ($driver === 'pgsql') {
-            $value = '"alias_sub_users_2"."metadata"->\'address\'->>\'city\'';
-        } elseif ($driver === 'mariadb') {
-            $value = 'json_value(`alias_sub_users_2`.`metadata`, \'$."address"."city"\')';
-        } else {
-            $value = 'json_unquote(json_extract(`alias_sub_users_2`.`metadata`, \'$."address"."city"\'))';
-        }
+        // the JSON selector depends on the driver and on the Laravel version (e.g. json_value() on MariaDB since Laravel 12)
+        $value = DB::connection()->getQueryGrammar()->wrap('alias_sub_users_2.metadata->address->city');
         $rawSql = $this->getRawSqlAccordingDriver(
             'select "users".* from "users" '.
             'left join (select "alias_sub_posts_1"."owner_id" as "sort_key", min(VALUE) as "sort_value" '.
-            'from (select * from "posts") as "alias_sub_posts_1" '.
-            'inner join (select * from "users") as "alias_sub_users_2" '.
+            'from (select "posts".* from "posts") as "alias_sub_posts_1" '.
+            'inner join (select "users".* from "users") as "alias_sub_users_2" '.
             'on "alias_sub_posts_1"."owner_id" = "alias_sub_users_2"."id" '.
             'group by "alias_sub_posts_1"."owner_id") as "alias_sort_3" '.
             'on "users"."id" = "alias_sort_3"."sort_key" '.
@@ -1432,7 +1418,7 @@ class EloquentBuilderFactoryTest extends TestCase
             'from (select "users".*, "friendships"."from_id" as "alias_from_id_1" from "users" '.
             'inner join "friendships" '.
             'on "users"."id" = "friendships"."to_id") as "alias_sub_users_2" '.
-            'inner join (select * from "posts" '.
+            'inner join (select "posts".* from "posts" '.
             'where "posts"."name" = \'public\') as "alias_sub_posts_3" '.
             'on "alias_sub_users_2"."id" = "alias_sub_posts_3"."owner_id" '.
             'inner join (select "tags".*, "taggables"."taggable_id" as "alias_taggable_id_4" from "tags" '.
@@ -1492,7 +1478,7 @@ class EloquentBuilderFactoryTest extends TestCase
                     'aggregation' => 'count',
                 ],
                 [
-                    'property' => 'friends.email',
+                    'property' => 'friends.id',
                     'aggregation' => 'sum',
                 ],
             ],
@@ -1530,6 +1516,16 @@ class EloquentBuilderFactoryTest extends TestCase
 
         $rawSql = $query->toRawSql();
         $this->assertStringContainsString('2026-03-26', $rawSql);
+        $query->get();
+    }
+
+    public function test_build_entity_request_scope_null_carbon_is_not_cast()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Scope('carbon', [null]));
+        $query = EloquentBuilderFactory::fromEntityRequest($entityRequest);
+
+        $this->assertStringContainsString('is null', $query->toSql());
         $query->get();
     }
 
@@ -1606,5 +1602,29 @@ class EloquentBuilderFactoryTest extends TestCase
         $expected = $this->getRawSqlAccordingDriver('or "users"."metadata" is null');
         $this->assertStringContainsString($expected, $rawSql);
         $query->get();
+    }
+
+    public function test_build_entity_request_unsupported_condition_class()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new class extends AbstractCondition {});
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Unsupported condition class');
+        EloquentBuilderFactory::fromEntityRequest($entityRequest);
+    }
+
+    public function test_build_entity_request_scope_not_backed_enum_parameter()
+    {
+        $model = new class extends User
+        {
+            public function scopeNotBacked($query, ?NotBacked $value = null) {}
+        };
+        $entityRequest = new EntityRequest(get_class($model));
+        $entityRequest->setFilter(new Scope('notBacked', ['foo']));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("enum 'App\\Enums\\NotBacked' must be backed");
+        EloquentBuilderFactory::fromEntityRequest($entityRequest);
     }
 }

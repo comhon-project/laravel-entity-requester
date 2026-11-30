@@ -679,7 +679,7 @@ class MakeModelSchema extends Command
                 ->pluck('id')
                 ->values()
                 ->all(),
-            default => throw new InvalidArgumentException("invalid option '$option'"),
+            default => throw new InvalidArgumentException("invalid option '$option'"), // @codeCoverageIgnore
         };
 
         $finalRequestProps = [];
@@ -740,7 +740,7 @@ class MakeModelSchema extends Command
                 ->pluck('id')
                 ->values()
                 ->all(),
-            default => throw new InvalidArgumentException("invalid option '$option'"),
+            default => throw new InvalidArgumentException("invalid option '$option'"), // @codeCoverageIgnore
         };
 
         $finalRequestScopes = [];

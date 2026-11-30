@@ -7,6 +7,9 @@ use App\Models\User;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
+use Tests\Models\QualifiedTablePost;
+use Tests\Models\SortTestUser;
 use Tests\TestCase;
 
 class SortCorrectnessTest extends TestCase
@@ -223,6 +226,162 @@ class SortCorrectnessTest extends TestCase
         EloquentBuilderFactory::fromInputs([
             'entity' => 'user',
             'sort' => [['property' => 'posts', 'aggregation' => 'max']],
+        ]);
+    }
+
+    public function test_sort_through_relation_with_order_and_limit()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $c = User::factory()->create();
+        $this->createPost($a, 'z');
+        $this->createPost($a, 'b');
+        $this->createPost($a, 'c');
+        $this->createPost($b, 'y');
+        $this->createPost($c, 'a');
+        $this->createPost($c, 'a');
+
+        // limit is per user: "z" is not one of the 2 last posts of "a"
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'lastPosts.name', 'aggregation' => 'max']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$c->id, $a->id, $b->id], $ids);
+    }
+
+    public function test_sort_through_relation_with_restricted_select()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->createPost($a, 'b');
+        $this->createPost($b, 'a');
+
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'slimPosts.name', 'aggregation' => 'max']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$b->id, $a->id], $ids);
+    }
+
+    public function test_sort_through_relation_with_qualified_table()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->createPost($a, 'b');
+        $this->createPost($b, 'a');
+
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'qualifiedPosts.name', 'aggregation' => 'max']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$b->id, $a->id], $ids);
+    }
+
+    public function test_morph_condition_in_sort_filter_inside_object_throws()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('MorphCondition is not supported inside non-relationship entity conditions');
+
+        EloquentBuilderFactory::fromInputs([
+            'entity' => 'user',
+            'sort' => [[
+                'property' => 'friends.metadata.label',
+                'aggregation' => 'max',
+                'filter' => ['type' => 'entity_condition', 'operator' => 'has', 'property' => 'buyer', 'entities' => ['user']],
+            ]],
+        ]);
+    }
+
+    public function test_sort_through_relation_and_object_with_filter()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $a->friends()->attach([
+            User::factory()->create(['metadata' => ['label' => 'b']])->id,
+            User::factory()->create(['metadata' => ['label' => 'z']])->id,
+        ]);
+        $b->friends()->attach(User::factory()->create(['metadata' => ['label' => 'c']]));
+
+        // without the filter, max label of "a" would be "z"
+        $ids = EloquentBuilderFactory::fromInputs([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'operator' => 'in', 'property' => 'id', 'value' => [$a->id, $b->id]],
+            'sort' => [[
+                'property' => 'friends.metadata.label',
+                'aggregation' => 'max',
+                'filter' => ['type' => 'condition', 'operator' => '<>', 'property' => 'label', 'value' => 'z'],
+            ]],
+        ])->pluck('id')->all();
+
+        $this->assertEquals([$a->id, $b->id], $ids);
+    }
+
+    public function test_filter_on_sort_without_relationship_throws()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Options 'filter' and 'aggregation' are only supported on sorts through a relationship");
+
+        EloquentBuilderFactory::fromInputs([
+            'entity' => 'user',
+            'sort' => [['property' => 'email', 'filter' => ['type' => 'condition', 'property' => 'email', 'value' => 'x']]],
+        ]);
+    }
+
+    public function test_sort_through_has_one_matching_several_rows()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->createPost($a, 'a');
+        $this->createPost($a, 'z');
+        $this->createPost($b, 'm');
+
+        // the newest post of "a" is "z", each user is returned once
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'newestPost.name']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$b->id, $a->id], $ids);
+    }
+
+    public function test_sort_through_ordered_relation_with_global_scope()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->createPost($a, 'a');
+        $this->createPost($a, 'z');
+        $this->createPost($a, 'hidden');
+        $this->createPost($b, 'c');
+
+        // the preferred post of "a" is "a" (bindings of the relation order and of the global scope must not be swapped)
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'preferredPost.name']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$a->id, $b->id], $ids);
+    }
+
+    public function test_sort_from_model_with_qualified_table()
+    {
+        $a = User::factory()->create(['email' => 'b@test.com']);
+        $b = User::factory()->create(['email' => 'a@test.com']);
+        $postA = $this->createPost($a);
+        $postB = $this->createPost($b);
+
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'owner.email']],
+        ], QualifiedTablePost::class)->pluck('id')->all();
+
+        $this->assertEquals([$postB, $postA], $ids);
+    }
+
+    public function test_aggregation_on_to_one_sort_throws()
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('aggregation is not supported');
+
+        EloquentBuilderFactory::fromInputs([
+            'entity' => 'post',
+            'sort' => [['property' => 'owner.email', 'aggregation' => 'max']],
         ]);
     }
 }

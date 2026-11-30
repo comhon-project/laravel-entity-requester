@@ -96,7 +96,9 @@ class EloquentBuilderFactory
             Condition::class => $this->addCondition($query, $filter, $and, $table, $jsonPathPrefix),
             Group::class => $this->addGroup($query, $filter, $and, $table, $jsonPathPrefix),
             EntityCondition::class => $this->addEntityCondition($query, $filter, $and, $table, $jsonPathPrefix),
-            MorphCondition::class => $this->addMorphEntityCondition($query, $filter, $and),
+            MorphCondition::class => $jsonPathPrefix !== null
+                ? throw new InvalidArgumentException('MorphCondition is not supported inside non-relationship entity conditions')
+                : $this->addMorphEntityCondition($query, $filter, $and),
             Scope::class => $jsonPathPrefix !== null
                 ? throw new InvalidArgumentException('Scopes are not supported inside non-relationship entity conditions')
                 : $this->addScope($query, $filter, $and),
@@ -328,6 +330,9 @@ class EloquentBuilderFactory
                 continue;
             }
             $typeName = $type->getName();
+            if ($parameters[$index] === null) {
+                continue;
+            }
             if (is_a($typeName, Carbon::class, true) || is_a($typeName, DateTime::class, true)) {
                 $parameters[$index] = Carbon::parse($parameters[$index]);
             } elseif (is_a($typeName, BackedEnum::class, true)) {
@@ -354,6 +359,8 @@ class EloquentBuilderFactory
 
                 if ($this->isRelation($model, $segments[0])) {
                     $this->addRelationshipSort($query, $sortElement);
+                } elseif (isset($sortElement['filter']) || isset($sortElement['aggregation'])) {
+                    throw new InvalidArgumentException("Options 'filter' and 'aggregation' are only supported on sorts through a relationship (property '{$sortElement['property']}')");
                 } else {
                     $query->orderBy(implode('->', $segments), $sortElement['order']->value);
                 }
@@ -401,7 +408,7 @@ class EloquentBuilderFactory
         }
 
         if (empty($relations)) {
-            throw new InvalidArgumentException("Invalid relationship sort on property '$property'");
+            throw new InvalidArgumentException("Invalid relationship sort on property '$property'"); // @codeCoverageIgnore
         }
 
         // a relationship as last segment can only be counted
@@ -411,12 +418,15 @@ class EloquentBuilderFactory
                 ? AggregationFunction::Count
                 : throw new InvalidArgumentException("Invalid sort on relationship '$property', only count aggregation is allowed without property");
         } else {
-            $aggregation = $isToOne ? null : ($relationshipSort['aggregation']
-                ?? throw new InvalidArgumentException("Invalid \"to many\" sort on property '$property', it must have an aggregation function"));
+            $aggregation = $isToOne
+                ? (isset($relationshipSort['aggregation']) ? throw new InvalidArgumentException("Invalid \"to one\" sort on property '$property', aggregation is not supported") : null)
+                : ($relationshipSort['aggregation']
+                    ?? throw new InvalidArgumentException("Invalid \"to many\" sort on property '$property', it must have an aggregation function"));
         }
 
         $filter = $relationshipSort['filter'] ?? null;
-        $isNested = count($relations) > 1;
+        // when the sorted property is inside an object, the filter applies inside this object
+        $filterJsonPath = implode('->', array_slice($explodedProperty, $i, -1)) ?: null;
         $lastIndex = count($relations) - 1;
         $subQuery = null;
         $rootLeftOn = $sortKey = $valueTable = null;
@@ -425,19 +435,11 @@ class EloquentBuilderFactory
             [$relationQuery, $leftOn, $rightOn] = $this->getRelationSubQuery(
                 $relation,
                 $index === $lastIndex ? $filter : null,
-                $isNested,
+                $filterJsonPath,
             );
 
-            if (! $isNested) {
-                $subQuery = $relationQuery;
-                $rootLeftOn = $leftOn;
-                $sortKey = $rightOn;
-                $valueTable = $relation->getRelated()->getTable();
-                break;
-            }
-
-            // each nested relation is isolated in a derived table to avoid ambiguous columns
-            $alias = Utils::generateAlias("sub_{$relation->getRelated()->getTable()}");
+            // each relation is isolated in a derived table (ambiguous columns, relation order/limit...)
+            $alias = Utils::generateAlias('sub_'.Utils::unqualify($relation->getRelated()->getTable()));
             if ($subQuery === null) {
                 $subQuery = $query->getQuery()->newQuery()->fromSub($relationQuery, $alias);
                 $rootLeftOn = $leftOn;
@@ -470,7 +472,7 @@ class EloquentBuilderFactory
 
         $sortAlias = Utils::generateAlias('sort');
         $query->leftJoinSub($subQuery, $sortAlias, $rootLeftOn, '=', "$sortAlias.sort_key");
-        $query->select($query->getModel()->getTable().'.*');
+        $query->select(Utils::unqualify($query->getModel()->getTable()).'.*');
 
         // root models without related models have no row in the subquery, their count is 0
         $sortValue = $grammar->wrap("$sortAlias.sort_value");
@@ -485,10 +487,15 @@ class EloquentBuilderFactory
      * Get the relation query (with morph constraints and filter) and its join columns.
      *
      * @param  Relation<*, *, *>  $relation
-     * @return array{Builder<*>, string, string} [query, left join column, right join column]
+     * @return array{QueryBuilder, string, string} [query, left join column, right join column]
      */
-    private function getRelationSubQuery(Relation $relation, ?AbstractCondition $filter, bool $exposeKey): array
+    private function getRelationSubQuery(Relation $relation, ?AbstractCondition $filter, ?string $filterJsonPath): array
     {
+        // an ordered to-one relation (e.g. hasOne()->latest()) may match several rows, keep the first one per parent
+        $isToOne = $relation instanceof HasOne || $relation instanceof MorphOne || $relation instanceof HasOneThrough;
+        if ($isToOne && ! empty($relation->getQuery()->getQuery()->orders)) {
+            $relation->limit(1);
+        }
         $relationQuery = $relation->getQuery();
         if ($relation instanceof MorphToMany) {
             $morphColumn = $relation->getTable().'.'.$relation->getMorphType();
@@ -502,17 +509,23 @@ class EloquentBuilderFactory
 
         [$leftOn, $rightOn] = RelationJoiner::getjoinColumns($relation);
 
-        if ($exposeKey && ($relation instanceof BelongsToMany || $relation instanceof HasOneOrManyThrough)) {
-            $aliasColumn = Utils::generateAlias(explode('.', $rightOn)[1]);
-            $relationQuery->select($relation->getRelated()->getTable().'.*', "$rightOn as $aliasColumn");
+        // the relation query is used as derived table, it must expose the related columns and the join key
+        $relatedColumns = Utils::unqualify($relation->getRelated()->getTable()).'.*';
+        if ($relation instanceof BelongsToMany || $relation instanceof HasOneOrManyThrough) {
+            $segments = explode('.', $rightOn);
+            $aliasColumn = Utils::generateAlias(end($segments));
+            $relationQuery->select($relatedColumns, "$rightOn as $aliasColumn");
             $rightOn = $aliasColumn;
+        } else {
+            $relationQuery->select($relatedColumns);
         }
 
         if ($filter) {
-            $this->addFilter($relationQuery, $filter);
+            $this->addFilter($relationQuery, $filter, true, null, $filterJsonPath);
         }
 
-        return [$relationQuery, $leftOn, $rightOn];
+        // with global scopes, an eloquent subquery compiles its SQL and its bindings on two clones, which may misorder bindings
+        return [$relationQuery->toBase(), $leftOn, $rightOn];
     }
 
     private function isRelation(Model $model, string $name): bool
@@ -523,7 +536,7 @@ class EloquentBuilderFactory
     private function getLastJoin(QueryBuilder $query): JoinClause
     {
         return empty($query->joins)
-            ? throw new LogicException('query has no join')
+            ? throw new LogicException('query has no join') // @codeCoverageIgnore
             : $query->joins[array_key_last($query->joins)];
     }
 }

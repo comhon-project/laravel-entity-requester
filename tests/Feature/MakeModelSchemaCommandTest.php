@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Feature;
 
+use App\Enums\NotBacked;
 use App\Enums\Status;
 use App\Models\User;
 use Comhon\EntityRequester\Commands\MakeModelSchema;
@@ -11,8 +12,10 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
+use RuntimeException;
 use Tests\TestCase;
 
 class MakeModelSchemaCommandTest extends TestCase
@@ -768,5 +771,42 @@ class MakeModelSchemaCommandTest extends TestCase
 
         $this->expectExceptionMessage('Closure registered through registerColumnTypeResolver must return an array or null');
         $this->callMakeModelSchemaCommand('User', []);
+    }
+
+    private function invokeCommandMethod(string $name, mixed ...$args): mixed
+    {
+        $command = new MakeModelSchema;
+        $reflection = new ReflectionClass($command);
+        $reflection->getProperty('modelResolver')->setValue($command, app(ModelResolverInterface::class));
+
+        return $reflection->getMethod($name)->invoke($command, ...$args);
+    }
+
+    public function test_read_unreadable_json_file()
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage('unable to read file');
+        @$this->invokeCommandMethod('readJsonFile', __DIR__.'/not-existing.json');
+    }
+
+    public function test_read_invalid_json_file()
+    {
+        $path = tempnam(sys_get_temp_dir(), 'schema');
+        file_put_contents($path, 'not json');
+
+        try {
+            $this->expectException(RuntimeException::class);
+            $this->expectExceptionMessage('invalid json in file');
+            $this->invokeCommandMethod('readJsonFile', $path);
+        } finally {
+            unlink($path);
+        }
+    }
+
+    public function test_cast_type_not_backed_enum()
+    {
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("enum 'App\\Enums\\NotBacked' must be backed");
+        $this->invokeCommandMethod('getEnumSchema', NotBacked::class);
     }
 }
