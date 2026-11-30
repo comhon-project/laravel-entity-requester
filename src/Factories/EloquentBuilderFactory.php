@@ -4,7 +4,6 @@ namespace Comhon\EntityRequester\Factories;
 
 use BackedEnum;
 use Carbon\Carbon;
-use Comhon\EntityRequester\Database\RelationJoiner;
 use Comhon\EntityRequester\Database\Utils;
 use Comhon\EntityRequester\DTOs\AbstractCondition;
 use Comhon\EntityRequester\DTOs\Condition;
@@ -25,6 +24,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneOrMany;
 use Illuminate\Database\Eloquent\Relations\HasOneOrManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
@@ -507,7 +507,7 @@ class EloquentBuilderFactory
             $relationQuery->where($morphColumn, $relation->getMorphClass());
         }
 
-        [$leftOn, $rightOn] = RelationJoiner::getJoinColumns($relation);
+        [$leftOn, $rightOn] = $this->getJoinColumns($relation);
 
         // the relation query is used as derived table, it must expose the related columns and the join key
         $relatedColumns = Utils::unqualify($relation->getRelated()->getTable()).'.*';
@@ -526,6 +526,21 @@ class EloquentBuilderFactory
 
         // with global scopes, an eloquent subquery compiles its SQL and its bindings on two clones, which may misorder bindings
         return [$relationQuery->toBase(), $leftOn, $rightOn];
+    }
+
+    /**
+     * @param  Relation<*, *, *>  $relation
+     * @return array{string, string} [left join column, right join column]
+     */
+    private function getJoinColumns(Relation $relation): array
+    {
+        return match (true) {
+            $relation instanceof BelongsTo => [$relation->getQualifiedForeignKeyName(), $relation->getQualifiedOwnerKeyName()],
+            $relation instanceof HasOneOrMany => [$relation->getQualifiedParentKeyName(), $relation->getQualifiedForeignKeyName()],
+            $relation instanceof BelongsToMany => [$relation->getQualifiedParentKeyName(), $relation->getQualifiedForeignPivotKeyName()],
+            $relation instanceof HasOneOrManyThrough => [$relation->getQualifiedLocalKeyName(), $relation->getQualifiedFirstKeyName()],
+            default => throw new LogicException('Unsupported relation type '.get_class($relation)), // @codeCoverageIgnore
+        };
     }
 
     private function isRelation(Model $model, string $name): bool
