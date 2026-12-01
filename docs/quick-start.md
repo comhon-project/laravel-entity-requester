@@ -84,7 +84,7 @@ For trusted sources (internal jobs, admin commands), where the inputs are define
 $users = EloquentBuilderFactory::fromInputs($trustedInputs)->get();
 ```
 
-> **Warning:** `fromInputs` skips authorization and schema consistency checks. **Never pass raw user input** (e.g. `$request->all()`) to it.
+> **Warning:** `fromInputs` skips authorization, schema consistency and limit checks. **Never pass raw user input** (e.g. `$request->all()`) to it.
 
 ## Saving Requests for Later
 

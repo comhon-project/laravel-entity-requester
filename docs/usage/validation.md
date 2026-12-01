@@ -1,6 +1,6 @@
 # Validation Pipeline
 
-The validation pipeline processes requests in three sequential steps: **Import**, **Authorize**, **Consistency Check**.
+The validation pipeline processes requests in four sequential steps: **Import**, **Limit Check**, **Authorize**, **Consistency Check**.
 
 ## Overview
 
@@ -11,6 +11,11 @@ Raw array input
   +-----------+
   |  Importer  |  Parse structure, create DTOs
   +-----------+
+       |
+       v
+  +--------------+
+  | LimitChecker |  Check depth, conditions, values and sorts counts
+  +--------------+
        |
        v
   +------------+
@@ -61,7 +66,17 @@ The **Importer** parses the raw array into DTO objects:
 - Validates enum values and operator strings
 - Resolves the model class from the entity name
 
-## Step 2: Authorize
+## Step 2: Limit Check
+
+The **LimitChecker** rejects oversized requests, according to the `limits` configuration (see [Configuration Options](../installation.md#configuration-options)). Limits are disabled by default:
+
+- Depth of nested entity conditions and sort paths must not exceed `max_depth`
+- Total number of conditions, entity conditions and scopes, sort filters included, must not exceed `max_conditions`
+- Number of values in each `in` / `not_in` list must not exceed `max_values_per_condition`
+- Number of sort elements must not exceed `max_sorts`
+- Groups are not counted, they cost nothing on the database side
+
+## Step 3: Authorize
 
 The **Authorizer** checks the request against the **request schema**:
 
@@ -78,7 +93,7 @@ use Comhon\EntityRequester\Interfaces\EntityRequestAuthorizerInterface;
 $this->app->singleton(EntityRequestAuthorizerInterface::class, MyCustomAuthorizer::class);
 ```
 
-## Step 3: Consistency Check
+## Step 4: Consistency Check
 
 The **ConsistencyChecker** validates semantic correctness:
 

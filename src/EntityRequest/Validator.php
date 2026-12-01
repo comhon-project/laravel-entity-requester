@@ -9,6 +9,7 @@ class Validator
 {
     public function __construct(
         private Importer $importer,
+        private LimitChecker $limitChecker,
         private EntityRequestAuthorizerInterface $authorizer,
         private ConsistencyChecker $consistencyChecker,
     ) {}
@@ -19,6 +20,7 @@ class Validator
     public function validate(array $data, ?string $modelClass = null): EntityRequest
     {
         $entityRequest = $this->importer->import($data, $modelClass);
+        $this->limitChecker->validate($entityRequest);
         $this->authorizer->authorize($entityRequest);
         $this->consistencyChecker->validate($entityRequest);
 

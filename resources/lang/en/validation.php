@@ -26,4 +26,8 @@ return [
     'morph_condition_not_supported_in_object' => 'MorphCondition is not supported inside non-relationship entity conditions',
     'property_not_morph_to' => "Property ':property' is not a morph_to relationship",
     'scope_not_supported_in_object' => 'Scopes are not supported inside non-relationship entity conditions',
+    'max_depth_exceeded' => 'Maximum depth (nested entity conditions and sort paths) is :max',
+    'max_conditions_exceeded' => 'Maximum number of filter conditions (sort filters included) is :max',
+    'max_values_per_condition_exceeded' => 'Maximum number of values in an in / not_in condition is :max',
+    'max_sorts_exceeded' => 'Maximum number of sort elements is :max',
 ];

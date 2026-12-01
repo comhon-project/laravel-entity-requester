@@ -26,4 +26,8 @@ return [
     'morph_condition_not_supported_in_object' => "Les MorphCondition ne sont pas supportées dans les conditions d'entité non-relationnelles",
     'property_not_morph_to' => "La propriété ':property' n'est pas une relation morph_to",
     'scope_not_supported_in_object' => "Les scopes ne sont pas supportés dans les conditions d'entité non-relationnelles",
+    'max_depth_exceeded' => "La profondeur maximale (conditions d'entité imbriquées et chemins de tri) est de :max",
+    'max_conditions_exceeded' => 'Le nombre maximal de conditions de filtre (filtres de tri inclus) est de :max',
+    'max_values_per_condition_exceeded' => 'Le nombre maximal de valeurs dans une condition in / not_in est de :max',
+    'max_sorts_exceeded' => "Le nombre maximal d'éléments de tri est de :max",
 ];
