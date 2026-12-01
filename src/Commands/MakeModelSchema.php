@@ -16,7 +16,6 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use LogicException;
@@ -448,27 +447,24 @@ class MakeModelSchema extends Command
             ->keyBy('id');
 
         $casts = $model->getCasts();
-        $columns = DB::select($this->getSelectColumnsQuery(
-            $model->getTable(),
-            DB::connection()->getDriverName()
-        ));
+        $columns = $model->getConnection()->getSchemaBuilder()->getColumns($model->getTable());
 
         foreach ($columns as $column) {
-            if (in_array($column->name, $lockedProperties)) {
-                if (($locked = $lockedExistingProperties->pull($column->name)) !== null) {
+            if (in_array($column['name'], $lockedProperties)) {
+                if (($locked = $lockedExistingProperties->pull($column['name'])) !== null) {
                     $properties[] = $locked;
                 }
-            } elseif ($this->isVisibleProperty($model, $column->name)) {
-                $castType = $casts[$column->name] ?? null;
+            } elseif ($this->isVisibleProperty($model, $column['name'])) {
+                $castType = $casts[$column['name']] ?? null;
                 $typeInfos = $castType
                     ? $this->getTypeInfosFromCast($castType)
-                    : $this->getTypeInfosFromDatabase($column->type);
+                    : $this->getTypeInfosFromDatabase($column['type_name']);
 
                 if (isset($typeInfos['type'])) {
                     $properties[] = [
-                        'id' => $column->name,
+                        'id' => $column['name'],
                         ...$typeInfos,
-                        'nullable' => ! $column->notnull,
+                        'nullable' => $column['nullable'],
                     ];
                 }
             }
@@ -518,47 +514,6 @@ class MakeModelSchema extends Command
         );
 
         return $properties;
-    }
-
-    private function getSelectColumnsQuery(string $table, string $driver): string
-    {
-        return match ($driver) {
-            'mysql' => <<<"EOT"
-                SELECT
-                    COLUMN_NAME as name,
-                    DATA_TYPE as type,
-                    CASE
-                        WHEN IS_NULLABLE = 'YES' THEN 0
-                        ELSE 1
-                    END as notnull
-                FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_NAME = '$table' AND TABLE_SCHEMA = DATABASE()
-                EOT,
-            'mariadb' => <<<"EOT"
-                SELECT
-                    COLUMN_NAME as name,
-                    DATA_TYPE as type,
-                    CASE
-                        WHEN IS_NULLABLE = 'YES' THEN 0
-                        ELSE 1
-                    END as notnull
-                FROM INFORMATION_SCHEMA.COLUMNS
-                WHERE TABLE_NAME = '$table' AND TABLE_SCHEMA = DATABASE()
-                EOT,
-            'pgsql' => <<<"EOT"
-                SELECT
-                    column_name AS name,
-                    data_type AS type, 
-                    CASE
-                        WHEN is_nullable = 'YES' THEN 0
-                        ELSE 1
-                    END as notnull
-                FROM information_schema.columns
-                WHERE table_name = '$table'
-                EOT,
-            'sqlite' => "PRAGMA table_info($table)",
-            default => throw new LogicException("not supported driver '$driver'")
-        };
     }
 
     private function isVisibleProperty(Model $model, string $property): bool

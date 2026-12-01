@@ -10,12 +10,15 @@ use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\ModelResolverContract\ModelResolverInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Schema;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use RuntimeException;
+use Tests\Models\SecondaryConnectionUser;
 use Tests\TestCase;
 
 class MakeModelSchemaCommandTest extends TestCase
@@ -627,74 +630,22 @@ class MakeModelSchemaCommandTest extends TestCase
         $method->invoke($command, new User, ['id' => 'user'], ['id' => 'foo'], []);
     }
 
-    #[DataProvider('provider_databases_colums_query')]
-    public function test_databases_colums_query($databaseDriver, $expectedQuery)
+    public function test_create_model_schema_reads_columns_from_model_connection()
     {
-        $command = new MakeModelSchema;
-        $reflection = new ReflectionClass($command);
-        $method = $reflection->getMethod('getSelectColumnsQuery');
-        $method->setAccessible(true);
+        config(['database.connections.secondary' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
+        Schema::connection('secondary')->create('users', function (Blueprint $table) {
+            $table->id();
+            $table->string('label')->nullable();
+        });
+        app(ModelResolverInterface::class)->bind('secondary-user', SecondaryConnectionUser::class);
 
-        $property = $reflection->getProperty('modelResolver');
-        $property->setAccessible(true);
-        $property->setValue($command, app(ModelResolverInterface::class));
+        $this->callMakeModelSchemaCommand(SecondaryConnectionUser::class);
 
-        $query = $method->invoke($command, 'users', $databaseDriver);
-        $this->assertEquals($expectedQuery, $query);
-    }
-
-    public static function provider_databases_colums_query()
-    {
-        $table = 'users';
-
-        return [
-            [
-                'mysql',
-                <<<"EOT"
-                    SELECT
-                        COLUMN_NAME as name,
-                        DATA_TYPE as type,
-                        CASE
-                            WHEN IS_NULLABLE = 'YES' THEN 0
-                            ELSE 1
-                        END as notnull
-                    FROM INFORMATION_SCHEMA.COLUMNS
-                    WHERE TABLE_NAME = '$table' AND TABLE_SCHEMA = DATABASE()
-                    EOT
-            ],
-            [
-                'mariadb',
-                <<<"EOT"
-                    SELECT
-                        COLUMN_NAME as name,
-                        DATA_TYPE as type,
-                        CASE
-                            WHEN IS_NULLABLE = 'YES' THEN 0
-                            ELSE 1
-                        END as notnull
-                    FROM INFORMATION_SCHEMA.COLUMNS
-                    WHERE TABLE_NAME = '$table' AND TABLE_SCHEMA = DATABASE()
-                    EOT
-            ],
-            [
-                'pgsql',
-                <<<"EOT"
-                    SELECT
-                        column_name AS name,
-                        data_type AS type, 
-                        CASE
-                            WHEN is_nullable = 'YES' THEN 0
-                            ELSE 1
-                        END as notnull
-                    FROM information_schema.columns
-                    WHERE table_name = '$table'
-                    EOT
-            ],
-            [
-                'sqlite',
-                "PRAGMA table_info($table)",
-            ],
-        ];
+        $schema = json_decode(file_get_contents($this->getEntitySchemaPath('secondary-user.json')), true);
+        $this->assertEquals([
+            ['id' => 'id', 'type' => 'integer', 'nullable' => false],
+            ['id' => 'label', 'type' => 'string', 'nullable' => true],
+        ], $schema['properties']);
     }
 
     #[DataProvider('provider_cast_types')]
