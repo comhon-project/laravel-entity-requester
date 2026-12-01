@@ -193,15 +193,7 @@ class MakeModelSchema extends Command
             'scopes' => [],
         ];
 
-        $schemaPath = $this->getEntitySchemaPath($model);
-        if (! $fresh && file_exists($schemaPath)) {
-            $schema = [
-                ...$schema,
-                ...$this->readJsonFile($schemaPath),
-            ];
-        }
-
-        return $schema;
+        return $this->mergeExistingJsonFile($this->getEntitySchemaPath($model), $schema, $fresh);
     }
 
     /**
@@ -218,15 +210,7 @@ class MakeModelSchema extends Command
             'sortable' => [],
         ];
 
-        $schemaPath = $this->getRequestSchemaPath($model);
-        if (! $fresh && file_exists($schemaPath)) {
-            $schema = [
-                ...$schema,
-                ...$this->readJsonFile($schemaPath),
-            ];
-        }
-
-        return $schema;
+        return $this->mergeExistingJsonFile($this->getRequestSchemaPath($model), $schema, $fresh);
     }
 
     /**
@@ -238,15 +222,7 @@ class MakeModelSchema extends Command
             'properties' => [],
         ];
 
-        $lockPath = $this->getEntitySchemaLockPath($model);
-        if (! $fresh && file_exists($lockPath)) {
-            $lock = [
-                ...$lock,
-                ...$this->readJsonFile($lockPath),
-            ];
-        }
-
-        return $lock;
+        return $this->mergeExistingJsonFile($this->getEntitySchemaLockPath($model), $lock, $fresh);
     }
 
     /**
@@ -262,15 +238,20 @@ class MakeModelSchema extends Command
             'sortable' => [],
         ];
 
-        $lockPath = $this->getRequestSchemaLockPath($model);
-        if (! $fresh && file_exists($lockPath)) {
-            $lock = [
-                ...$lock,
-                ...$this->readJsonFile($lockPath),
-            ];
-        }
+        return $this->mergeExistingJsonFile($this->getRequestSchemaLockPath($model), $lock, $fresh);
+    }
 
-        return $lock;
+    /**
+     * Merge the existing json file over the given defaults, unless a fresh schema is requested.
+     *
+     * @param  array<string, mixed>  $defaults
+     * @return array<string, mixed>
+     */
+    private function mergeExistingJsonFile(string $path, array $defaults, bool $fresh): array
+    {
+        return ! $fresh && file_exists($path)
+            ? [...$defaults, ...$this->readJsonFile($path)]
+            : $defaults;
     }
 
     /**
