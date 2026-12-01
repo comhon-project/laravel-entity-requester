@@ -26,4 +26,7 @@ return [
     'morph_condition_not_supported_in_object' => 'Las MorphCondition no son compatibles dentro de condiciones de entidad no relacionales',
     'property_not_morph_to' => "La propiedad ':property' no es una relación morph_to",
     'scope_not_supported_in_object' => 'Los scopes no son compatibles dentro de condiciones de entidad no relacionales',
+    'max_depth_exceeded' => 'La profundidad máxima (condiciones de entidad anidadas y rutas de ordenación) es :max',
+    'filter_max_conditions_exceeded' => 'El número máximo de condiciones de filtro (filtros de ordenación incluidos) es :max',
+    'sort_max_elements_exceeded' => 'El número máximo de elementos de ordenación es :max',
 ];

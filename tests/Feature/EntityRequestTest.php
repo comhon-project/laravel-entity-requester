@@ -14,6 +14,7 @@ use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Enums\OrderDirection;
+use Comhon\EntityRequester\Exceptions\MalformedValueException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Models\PgsqlUser;
 use Tests\Models\SqliteUser;
@@ -609,7 +610,8 @@ class EntityRequestTest extends TestCase
 
     public function test_instantiate_morph_condition_invalid_entities_not_strings()
     {
-        $this->expectExceptionMessage('must be of type non-empty array of strings');
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'filter.entities' must be of type non-empty array of strings");
         app(Importer::class)->import([
             'entity' => 'purchase',
             'filter' => [
@@ -619,6 +621,21 @@ class EntityRequestTest extends TestCase
                 'entities' => [123],
             ],
         ]);
+    }
+
+    public function test_instantiate_morph_condition_duplicated_entities_are_removed()
+    {
+        $entityRequest = app(Importer::class)->import([
+            'entity' => 'purchase',
+            'filter' => [
+                'type' => 'entity_condition',
+                'operator' => 'has',
+                'property' => 'buyer',
+                'entities' => ['user', 'post', 'user'],
+            ],
+        ]);
+
+        $this->assertEquals(['user', 'post'], $entityRequest->getFilter()->getEntities());
     }
 
     public function test_import_ilike_uses_model_connection_driver()

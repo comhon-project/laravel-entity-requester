@@ -45,7 +45,7 @@ $entityRequest = EntityRequestValidator::validate($request->all());
 $results = EloquentBuilderFactory::fromEntityRequest($entityRequest)->get();
 
 // Replay inputs that were already validated (e.g. a saved filter), skipping validation.
-// Never pass raw user input to fromInputs: it performs no authorization nor schema check.
+// Never pass raw user input to fromInputs: it performs no authorization, schema nor limit check.
 $results = EloquentBuilderFactory::fromInputs($savedFilter->payload)->get();
 ```
 

@@ -27,6 +27,17 @@ This publishes `config/entity-requester.php`.
 | `entity_schema_directory` | `?string` | `null` | Custom path for entity schemas. Default: `base_path('schemas/entities')` |
 | `enum_schema_directory` | `?string` | `null` | Custom path for enum schemas. Default: `base_path('schemas/enums')` |
 | `request_schema_directory` | `?string` | `null` | Custom path for request schemas. Default: `base_path('schemas/requests')` |
+| `limits.max_depth` | `?int` | `null` | Maximum depth of the request (see below). `null` means unlimited |
+| `limits.max_filter_conditions` | `?int` | `null` | Maximum number of conditions, entity conditions and scopes in a request, sort filters included. Groups are not counted. `null` means unlimited |
+| `limits.max_sorts` | `?int` | `null` | Maximum number of sort elements. `null` means unlimited |
+
+The depth is measured the same way for filters and sorts:
+
+- Nested entity conditions: a condition = 0, `has posts` = 1, `has posts > has tags` = 2
+- Sort paths: number of segments after the first one (`name` = 0, `posts.name` = 1, `posts.tags.name` = 2), plus the depth of the sort filter, which applies at the end of the path
+- JSON `object` properties are counted like relationships, groups are not counted
+
+Limits are checked by the [validation pipeline](usage/validation.md) only. Setting them is recommended when requests come from untrusted clients, to protect the database against oversized queries.
 
 ## Default Directory Structure
 

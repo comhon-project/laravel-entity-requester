@@ -26,4 +26,7 @@ return [
     'morph_condition_not_supported_in_object' => 'MorphCondition गैर-रिलेशनशिप एंटिटी कंडीशन में समर्थित नहीं है',
     'property_not_morph_to' => "प्रॉपर्टी ':property' एक morph_to रिलेशन नहीं है",
     'scope_not_supported_in_object' => 'स्कोप गैर-रिलेशनशिप एंटिटी कंडीशन में समर्थित नहीं हैं',
+    'max_depth_exceeded' => 'अधिकतम गहराई (नेस्टेड एंटिटी कंडीशन और सॉर्ट पाथ) :max है',
+    'filter_max_conditions_exceeded' => 'फ़िल्टर शर्तों की अधिकतम संख्या (सॉर्ट फ़िल्टर सहित) :max है',
+    'sort_max_elements_exceeded' => 'सॉर्ट तत्वों की अधिकतम संख्या :max है',
 ];

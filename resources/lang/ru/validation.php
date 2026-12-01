@@ -26,4 +26,7 @@ return [
     'morph_condition_not_supported_in_object' => 'MorphCondition не поддерживается внутри нереляционных условий сущности',
     'property_not_morph_to' => "Свойство ':property' не является отношением morph_to",
     'scope_not_supported_in_object' => 'Области не поддерживаются внутри нереляционных условий сущности',
+    'max_depth_exceeded' => 'Максимальная глубина (вложенные условия сущности и пути сортировки): :max',
+    'filter_max_conditions_exceeded' => 'Максимальное количество условий фильтра (включая фильтры сортировки): :max',
+    'sort_max_elements_exceeded' => 'Максимальное количество элементов сортировки: :max',
 ];

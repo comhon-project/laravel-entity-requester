@@ -23,4 +23,15 @@ return [
     | by default, files are stored in the "schemas/requests" directory at the root of the project
     */
     'request_schema_directory' => null,
+
+    /*
+    | limits applied when validating entity requests, null means unlimited
+    | depth: nested entity conditions, sort path segments after the first one plus the sort filter depth
+    | json object properties are counted like relationships, groups are not counted
+    */
+    'limits' => [
+        'max_depth' => null,
+        'max_filter_conditions' => null,
+        'max_sorts' => null,
+    ],
 ];

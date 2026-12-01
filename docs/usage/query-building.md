@@ -35,7 +35,7 @@ $query = EloquentBuilderFactory::fromInputs($savedFilter->payload);
 $query = EloquentBuilderFactory::fromInputs($savedFilter->payload, User::class);
 ```
 
-> **Warning:** `fromInputs` only runs the Import step (structure parsing). It performs no authorization and no consistency check. **Never pass raw user input** (e.g. `$request->all()`) to it: use [validation](validation.md) followed by `fromEntityRequest()` for incoming requests.
+> **Warning:** `fromInputs` only runs the Import step (structure parsing). It performs no authorization, no consistency check and no limit check. **Never pass raw user input** (e.g. `$request->all()`) to it: use [validation](validation.md) followed by `fromEntityRequest()` for incoming requests.
 
 ## How Filters Map to Queries
 

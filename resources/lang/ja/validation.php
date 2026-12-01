@@ -26,4 +26,7 @@ return [
     'morph_condition_not_supported_in_object' => 'MorphCondition は非リレーションエンティティ条件内ではサポートされていません',
     'property_not_morph_to' => "プロパティ ':property' は morph_to リレーションではありません",
     'scope_not_supported_in_object' => 'スコープは非リレーションエンティティ条件内ではサポートされていません',
+    'max_depth_exceeded' => '最大深度（ネストされたエンティティ条件とソートパス）は :max です',
+    'filter_max_conditions_exceeded' => 'フィルター条件の最大数（ソートフィルターを含む）は :max です',
+    'sort_max_elements_exceeded' => 'ソート要素の最大数は :max です',
 ];

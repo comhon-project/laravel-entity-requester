@@ -227,17 +227,19 @@ class Importer
                 throw new MalformedValueException($this->getStack('count', $stack), 'integer greater than 0');
             }
         }
-        $stack[] = 'filter';
-
-        $importedFilter = isset($filter['filter'])
-            ? $this->importFilter($filter['filter'], $stack, $driver)
+        $entities = ! empty($filter['entities'] ?? null)
+            ? $this->importEntities($filter['entities'], $stack)
             : null;
 
-        return ! empty($filter['entities'] ?? null)
+        $importedFilter = isset($filter['filter'])
+            ? $this->importFilter($filter['filter'], [...$stack, 'filter'], $driver)
+            : null;
+
+        return $entities !== null
             ? new MorphCondition(
                 $filter['property'],
                 $operator,
-                $this->importEntities($filter['entities'], $stack),
+                $entities,
                 $importedFilter,
                 $countOperator,
                 $count,
@@ -266,7 +268,8 @@ class Importer
             }
         }
 
-        return $entities;
+        // each entity produces its own subquery, duplicates would only repeat them
+        return array_values(array_unique($entities));
     }
 
     /**
