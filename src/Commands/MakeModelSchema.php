@@ -10,8 +10,12 @@ use DateTime;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsEnumArrayObject;
 use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Casts\AsFluent;
+use Illuminate\Database\Eloquent\Casts\AsHtmlString;
 use Illuminate\Database\Eloquent\Casts\AsStringable;
+use Illuminate\Database\Eloquent\Casts\AsUri;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -293,6 +297,11 @@ class MakeModelSchema extends Command
             str_contains($columnType, 'float') => 'float',
             str_contains($columnType, 'double') => 'float',
             str_contains($columnType, 'real') => 'float',
+            str_contains($columnType, 'decimal') => 'float',
+            str_contains($columnType, 'numeric') => 'float',
+            str_contains($columnType, 'uuid') => 'string',
+            str_contains($columnType, 'enum') => 'string',
+            str_contains($columnType, 'year') => 'integer',
             str_contains($columnType, 'bool') => 'boolean',
             str_contains($columnType, 'char') => 'string',
             str_contains($columnType, 'text') => 'string',
@@ -317,24 +326,30 @@ class MakeModelSchema extends Command
     private function getTypeInfosFromCast(string $castType): array
     {
         $typeInfos = ['type' => null];
+        // cast arguments (date format, decimal digits, collection class...) don't change the type
+        $castSegments = explode(':', $castType, 2);
+        $castName = $castSegments[0];
+        $castArgument = $castSegments[1] ?? null;
 
-        if (str_contains($castType, AsEnumCollection::class)) {
+        if ($castName === AsEnumCollection::class || $castName === AsEnumArrayObject::class) {
             $typeInfos['type'] = 'array';
-            $enumClass = explode(':', $castType)[1];
-            $typeInfos['items'] = $this->getTypeInfosFromCast($enumClass);
+            $typeInfos['items'] = $this->getTypeInfosFromCast(
+                $castArgument ?? throw new LogicException("cast '$castName' requires an enum class argument")
+            );
 
             return $typeInfos;
         }
 
-        if (enum_exists($castType)) {
-            $enumSchema = $this->getEnumSchema($castType);
-            $this->enumSchemas[$castType] = $enumSchema;
+        if (enum_exists($castName)) {
+            $enumSchema = $this->getEnumSchema($castName);
+            $this->enumSchemas[$castName] = $enumSchema;
             $typeInfos['enum'] = $enumSchema['id'];
-            $castType = $enumSchema['type'];
+            $castName = $enumSchema['type'];
         }
 
-        $typeInfos['type'] = match ($castType) {
+        $typeInfos['type'] = match ($castName) {
             AsArrayObject::class => 'array',
+            AsCollection::class => 'array',
             'array' => 'array',
             'collection' => 'array',
             'boolean' => 'boolean',
@@ -345,21 +360,18 @@ class MakeModelSchema extends Command
             'float' => 'float',
             'double' => 'float',
             'real' => 'float',
+            'decimal' => 'float',
             'int' => 'integer',
             'integer' => 'integer',
             'object' => 'object',
+            AsFluent::class => 'object',
             'timestamp' => 'timestamp',
             'string' => 'string',
             AsStringable::class => 'string',
+            AsHtmlString::class => 'string',
+            AsUri::class => 'string',
             default => null
         };
-
-        if (! isset($typeInfos['type'])) {
-            $typeInfos['type'] = match (true) {
-                str_contains($castType, AsCollection::class) => 'array',
-                default => null
-            };
-        }
 
         if (! isset($typeInfos['type']) && self::$castTypeResolver) {
             $typeInfos = (self::$castTypeResolver)($castType) ?? $typeInfos;

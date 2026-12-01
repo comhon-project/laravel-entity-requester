@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Feature;
 
+use App\Enums\Fruit;
 use App\Enums\NotBacked;
 use App\Enums\Status;
 use App\Models\User;
@@ -10,7 +11,14 @@ use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\ModelResolverContract\ModelResolverInterface;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Casts\AsArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsCollection;
+use Illuminate\Database\Eloquent\Casts\AsEnumArrayObject;
+use Illuminate\Database\Eloquent\Casts\AsEnumCollection;
+use Illuminate\Database\Eloquent\Casts\AsFluent;
+use Illuminate\Database\Eloquent\Casts\AsHtmlString;
+use Illuminate\Database\Eloquent\Casts\AsUri;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
@@ -679,6 +687,48 @@ class MakeModelSchemaCommandTest extends TestCase
             ['real', ['type' => 'float']],
             ['integer', ['type' => 'integer']],
             ['timestamp', ['type' => 'timestamp']],
+            ['datetime:Y-m-d H:i', ['type' => 'datetime']],
+            ['immutable_datetime:Y-m-d H:i', ['type' => 'datetime']],
+            ['date:Y-m-d', ['type' => 'date']],
+            ['immutable_date:Y-m-d', ['type' => 'date']],
+            ['decimal:2', ['type' => 'float']],
+            [AsCollection::class, ['type' => 'array']],
+            [AsCollection::class.':'.Collection::class, ['type' => 'array']],
+            [AsFluent::class, ['type' => 'object']],
+            [AsHtmlString::class, ['type' => 'string']],
+            [AsUri::class, ['type' => 'string']],
+            [AsEnumArrayObject::class.':'.Fruit::class, ['type' => 'array', 'items' => ['type' => 'string', 'enum' => 'fruit']]],
+            [AsEnumCollection::class.':'.Fruit::class, ['type' => 'array', 'items' => ['type' => 'string', 'enum' => 'fruit']]],
+            ['unknown', ['type' => null]],
+        ];
+    }
+
+    public function test_enum_collection_cast_without_enum()
+    {
+        $this->expectExceptionMessage("cast '".AsEnumCollection::class."' requires an enum class argument");
+        $this->invokeCommandMethod('getTypeInfosFromCast', AsEnumCollection::class);
+    }
+
+    #[DataProvider('provider_database_types')]
+    public function test_database_types($databaseType, $expect)
+    {
+        $this->assertEquals(['type' => $expect], $this->invokeCommandMethod('getTypeInfosFromDatabase', $databaseType));
+    }
+
+    public static function provider_database_types()
+    {
+        return [
+            ['decimal', 'float'],
+            ['numeric', 'float'],
+            ['uuid', 'string'],
+            ['enum', 'string'],
+            ['year', 'integer'],
+            ['varchar', 'string'],
+            ['int4', 'integer'],
+            ['float8', 'float'],
+            ['timestamp', 'datetime'],
+            ['bool', 'boolean'],
+            ['blob', null],
         ];
     }
 
