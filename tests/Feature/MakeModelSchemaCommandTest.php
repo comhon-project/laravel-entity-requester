@@ -6,6 +6,7 @@ use App\Enums\Fruit;
 use App\Enums\NotBacked;
 use App\Enums\Status;
 use App\Models\User;
+use Closure;
 use Comhon\EntityRequester\Commands\MakeModelSchema;
 use Comhon\EntityRequester\Facades\EntityRequester;
 use Comhon\ModelResolverContract\ModelResolverInterface;
@@ -27,6 +28,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use ReflectionClass;
 use RuntimeException;
 use Tests\Models\SecondaryConnectionUser;
+use Tests\Models\TimestampCastEvent;
 use Tests\TestCase;
 
 class MakeModelSchemaCommandTest extends TestCase
@@ -638,10 +640,15 @@ class MakeModelSchemaCommandTest extends TestCase
         $method->invoke($command, new User, ['id' => 'user'], ['id' => 'foo'], []);
     }
 
-    public function test_create_model_schema_reads_columns_from_model_connection()
+    private function createSecondaryTable(string $name, Closure $columns): void
     {
         config(['database.connections.secondary' => ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']]);
-        Schema::connection('secondary')->create('users', function (Blueprint $table) {
+        Schema::connection('secondary')->create($name, $columns);
+    }
+
+    public function test_create_model_schema_reads_columns_from_model_connection()
+    {
+        $this->createSecondaryTable('users', function (Blueprint $table) {
             $table->id();
             $table->string('label')->nullable();
         });
@@ -654,6 +661,23 @@ class MakeModelSchemaCommandTest extends TestCase
             ['id' => 'id', 'type' => 'integer', 'nullable' => false],
             ['id' => 'label', 'type' => 'string', 'nullable' => true],
         ], $schema['properties']);
+    }
+
+    public function test_create_model_schema_timestamp_cast_uses_column_type()
+    {
+        $this->createSecondaryTable('events', function (Blueprint $table) {
+            $table->id();
+            $table->dateTime('published_at');
+        });
+        app(ModelResolverInterface::class)->bind('timestamp-cast-event', TimestampCastEvent::class);
+
+        $this->callMakeModelSchemaCommand(TimestampCastEvent::class);
+
+        $schema = json_decode(file_get_contents($this->getEntitySchemaPath('timestamp-cast-event.json')), true);
+        $this->assertEquals(
+            ['id' => 'published_at', 'type' => 'datetime', 'nullable' => false],
+            $schema['properties'][1],
+        );
     }
 
     #[DataProvider('provider_cast_types')]
@@ -686,7 +710,6 @@ class MakeModelSchemaCommandTest extends TestCase
             ['double', ['type' => 'float']],
             ['real', ['type' => 'float']],
             ['integer', ['type' => 'integer']],
-            ['timestamp', ['type' => 'timestamp']],
             ['datetime:Y-m-d H:i', ['type' => 'datetime']],
             ['immutable_datetime:Y-m-d H:i', ['type' => 'datetime']],
             ['date:Y-m-d', ['type' => 'date']],

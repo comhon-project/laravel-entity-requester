@@ -32,6 +32,11 @@ use UnitEnum;
 
 class MakeModelSchema extends Command
 {
+    /**
+     * Casts that only change the PHP value, the property type comes from the database column.
+     */
+    private const DATABASE_TYPED_CASTS = ['timestamp'];
+
     private static ?\Closure $columnTypeResolver = null;
 
     private static ?\Closure $castTypeResolver = null;
@@ -365,7 +370,6 @@ class MakeModelSchema extends Command
             'integer' => 'integer',
             'object' => 'object',
             AsFluent::class => 'object',
-            'timestamp' => 'timestamp',
             'string' => 'string',
             AsStringable::class => 'string',
             AsHtmlString::class => 'string',
@@ -468,7 +472,7 @@ class MakeModelSchema extends Command
                 }
             } elseif ($this->isVisibleProperty($model, $column['name'])) {
                 $castType = $casts[$column['name']] ?? null;
-                $typeInfos = $castType
+                $typeInfos = $castType && ! in_array($castType, self::DATABASE_TYPED_CASTS, true)
                     ? $this->getTypeInfosFromCast($castType)
                     : $this->getTypeInfosFromDatabase($column['type_name']);
 
