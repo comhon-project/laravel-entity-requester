@@ -594,6 +594,32 @@ class EntityRequestTest extends TestCase
         $this->assertNotInstanceOf(MorphCondition::class, $entityRequest->getFilter());
     }
 
+    public static function providerListOperators(): array
+    {
+        return [
+            ['in'],
+            ['not_in'],
+            ['contains'],
+            ['not_contains'],
+        ];
+    }
+
+    #[DataProvider('providerListOperators')]
+    public function test_instantiate_list_condition_with_non_sequential_keys_throws(string $operator)
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'filter.value' must be of type array list");
+        app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => [
+                'type' => 'condition',
+                'operator' => $operator,
+                'property' => 'id',
+                'value' => [1 => 1, 3 => 2],
+            ],
+        ]);
+    }
+
     public function test_instantiate_morph_condition_invalid_entities_not_array()
     {
         $this->expectExceptionMessage('must be of type non-empty array of strings');

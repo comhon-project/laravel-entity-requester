@@ -44,7 +44,7 @@ $query = EloquentBuilderFactory::fromInputs($savedFilter->payload, User::class);
 | Condition `=`                | `where('col', '=', val)`                                                                                            |
 | Condition `in`               | `whereIn('col', [...])`                                                                                             |
 | Condition `like`             | `where('col', 'like', val)`                                                                                         |
-| Condition `contains` (array) | `whereJsonContains('col', val)`                                                                                     |
+| Condition `contains` (array) | `whereJsonContains('col', val)`, a `json_each` subquery on SQLite                                                   |
 | Condition `has_key` (object) | `whereJsonContainsKey('col->key')`                                                                                  |
 | Group                        | `where(function ($q) { ... })` -- conditions inside use `where` (AND) or `orWhere` (OR) based on the group operator |
 | EntityCondition `has`        | `whereHas('relation', ...)`                                                                                         |

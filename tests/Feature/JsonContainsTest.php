@@ -1,0 +1,199 @@
+<?php
+
+namespace Tests\Feature;
+
+use Comhon\EntityRequester\DTOs\Condition;
+use Comhon\EntityRequester\DTOs\EntityRequest;
+use Comhon\EntityRequester\Enums\ConditionOperator;
+use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use JsonException;
+use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Models\JsonArrayItem;
+use Tests\Models\MysqlJsonArrayItem;
+use Tests\Models\Needle;
+use Tests\Models\PgsqlJsonArrayItem;
+use Tests\TestCase;
+
+class JsonContainsTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        Schema::dropIfExists('json_array_items');
+        Schema::create('json_array_items', function (Blueprint $table) {
+            $table->id();
+            $table->json('tags');
+            $table->json('data');
+        });
+
+        foreach ([['apple', 'orange', 'kiwi'], ['apple'], ['orange'], []] as $tags) {
+            JsonArrayItem::create(['tags' => $tags, 'data' => ['tags' => $tags]]);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        Schema::dropIfExists('json_array_items');
+
+        parent::tearDown();
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function getIds(array $filter): array
+    {
+        return EloquentBuilderFactory::fromInputs(['filter' => $filter], JsonArrayItem::class)
+            ->pluck('id')
+            ->all();
+    }
+
+    public static function providerContains(): array
+    {
+        return [
+            ['contains', 'apple', [1, 2]],
+            ['contains', ['apple'], [1, 2]],
+            ['contains', ['apple', 'orange'], [1]],
+            ['contains', ['apple', 'banana'], []],
+            ['contains', [], [1, 2, 3, 4]],
+            ['not_contains', 'apple', [3, 4]],
+            ['not_contains', ['apple'], [3, 4]],
+            ['not_contains', ['apple', 'orange'], [2, 3, 4]],
+            ['not_contains', ['apple', 'banana'], [1, 2, 3, 4]],
+            ['not_contains', [], []],
+        ];
+    }
+
+    #[DataProvider('providerContains')]
+    public function test_contains_on_json_column(string $operator, string|array $value, array $expectedIds)
+    {
+        $ids = $this->getIds(['type' => 'condition', 'property' => 'tags', 'operator' => $operator, 'value' => $value]);
+
+        $this->assertEquals($expectedIds, $ids);
+    }
+
+    #[DataProvider('providerContains')]
+    public function test_contains_on_json_path(string $operator, string|array $value, array $expectedIds)
+    {
+        $ids = $this->getIds([
+            'type' => 'entity_condition',
+            'operator' => 'has',
+            'property' => 'data',
+            'filter' => ['type' => 'condition', 'property' => 'tags', 'operator' => $operator, 'value' => $value],
+        ]);
+
+        $this->assertEquals($expectedIds, $ids);
+    }
+
+    /**
+     * an empty "in" list matches nothing, like an empty "contains" list matches everything
+     */
+    public function test_empty_in_lists()
+    {
+        $this->assertEquals([], $this->getIds(['type' => 'condition', 'property' => 'id', 'operator' => 'in', 'value' => []]));
+        $this->assertEquals([1, 2, 3, 4], $this->getIds(['type' => 'condition', 'property' => 'id', 'operator' => 'not_in', 'value' => []]));
+    }
+
+    public function test_contains_with_null_values()
+    {
+        JsonArrayItem::create(['tags' => ['apple', null], 'data' => []]);
+
+        $condition = ['type' => 'condition', 'property' => 'tags'];
+        $this->assertEquals([], $this->getIds([...$condition, 'operator' => 'contains', 'value' => ['banana']]));
+        $this->assertEquals([1, 2, 3, 4, 5], $this->getIds([...$condition, 'operator' => 'not_contains', 'value' => ['banana']]));
+        $this->assertEquals([5], $this->getIds([...$condition, 'operator' => 'contains', 'value' => [null]]));
+    }
+
+    public function test_contains_on_json_path_holding_a_string()
+    {
+        JsonArrayItem::create(['tags' => [], 'data' => ['tags' => '["apple"]']]);
+
+        $ids = $this->getIds([
+            'type' => 'entity_condition',
+            'operator' => 'has',
+            'property' => 'data',
+            'filter' => ['type' => 'condition', 'property' => 'tags', 'operator' => 'contains', 'value' => ['apple']],
+        ]);
+
+        $this->assertEquals([1, 2], $ids);
+    }
+
+    public function test_contains_with_invalid_utf8_value_throws_on_sqlite()
+    {
+        if (DB::connection()->getDriverName() !== 'sqlite') {
+            $this->markTestSkipped('other drivers encode the list through laravel');
+        }
+        $this->expectException(JsonException::class);
+
+        $this->getIds(['type' => 'condition', 'property' => 'tags', 'operator' => 'contains', 'value' => ["\xff"]]);
+    }
+
+    public function test_contains_float_value()
+    {
+        JsonArrayItem::create(['tags' => [1.5], 'data' => []]);
+
+        $condition = ['type' => 'condition', 'property' => 'tags', 'operator' => 'contains'];
+        $this->assertEquals([5], $this->getIds([...$condition, 'value' => 1.5]));
+        $this->assertEquals([5], $this->getIds([...$condition, 'value' => [1.5]]));
+    }
+
+    public function test_contains_with_non_list_value_throws()
+    {
+        $entityRequest = new EntityRequest(JsonArrayItem::class);
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::NotContains, [1 => 'apple']));
+
+        $this->expectException(LogicException::class);
+        $this->expectExceptionMessage("value of 'not_contains' condition must be a scalar or a list");
+
+        EloquentBuilderFactory::fromEntityRequest($entityRequest);
+    }
+
+    public function test_contains_on_table_named_like_the_values_alias()
+    {
+        Schema::dropIfExists('needle');
+        Schema::create('needle', function (Blueprint $table) {
+            $table->id();
+            $table->json('value');
+        });
+        Needle::create(['value' => ['apple']]);
+        Needle::create(['value' => ['kiwi']]);
+
+        $ids = EloquentBuilderFactory::fromInputs(
+            ['filter' => ['type' => 'condition', 'property' => 'value', 'operator' => 'contains', 'value' => ['apple']]],
+            Needle::class,
+        )->pluck('id')->all();
+        Schema::dropIfExists('needle');
+
+        $this->assertEquals([1], $ids);
+    }
+
+    public static function providerNonSqliteContains(): array
+    {
+        return [
+            [PgsqlJsonArrayItem::class, ConditionOperator::Contains, 'select * from "json_array_items" where ("json_array_items"."tags")::jsonb @> ? order by "id" asc'],
+            [PgsqlJsonArrayItem::class, ConditionOperator::NotContains, 'select * from "json_array_items" where not ("json_array_items"."tags")::jsonb @> ? order by "id" asc'],
+            [MysqlJsonArrayItem::class, ConditionOperator::Contains, 'select * from `json_array_items` where json_contains(`json_array_items`.`tags`, ?) order by `id` asc'],
+            [MysqlJsonArrayItem::class, ConditionOperator::NotContains, 'select * from `json_array_items` where not json_contains(`json_array_items`.`tags`, ?) order by `id` asc'],
+        ];
+    }
+
+    /**
+     * other drivers support lists natively, the list is sent as a single json binding
+     */
+    #[DataProvider('providerNonSqliteContains')]
+    public function test_contains_on_other_drivers_uses_laravel_json_contains(string $modelClass, ConditionOperator $operator, string $expectedSql)
+    {
+        $entityRequest = new EntityRequest($modelClass);
+        $entityRequest->setFilter(new Condition('tags', $operator, ['apple', 'orange']));
+
+        $query = EloquentBuilderFactory::fromEntityRequest($entityRequest);
+
+        $this->assertEquals($expectedSql, $query->toSql());
+        $this->assertEquals(['["apple","orange"]'], $query->getBindings());
+    }
+}

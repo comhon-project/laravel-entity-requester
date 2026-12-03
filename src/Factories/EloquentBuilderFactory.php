@@ -33,6 +33,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\MorphToMany;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Database\Query\Expression;
+use Illuminate\Database\Query\Grammars\SQLiteGrammar;
 use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
 use LogicException;
@@ -136,8 +138,8 @@ class EloquentBuilderFactory
         match ($operator) {
             ConditionOperator::In => $query->whereIn($column, $value, $connector),
             ConditionOperator::NotIn => $query->whereNotIn($column, $value, $connector),
-            ConditionOperator::Contains => $query->whereJsonContains($column, $value, $connector),
-            ConditionOperator::NotContains => $query->whereJsonDoesntContain($column, $value, $connector),
+            ConditionOperator::Contains => $this->addJsonContains($query, $column, $value, $connector, false),
+            ConditionOperator::NotContains => $this->addJsonContains($query, $column, $value, $connector, true),
             ConditionOperator::HasKey => $query->whereJsonContainsKey($column.'->'.$value, $connector),
             ConditionOperator::HasNotKey => $query->whereJsonDoesntContainKey($column.'->'.$value, $connector),
             ConditionOperator::NotLike => $query->where($column, 'not like', $value, $connector),
@@ -555,6 +557,35 @@ class EloquentBuilderFactory
             $relation instanceof HasOneOrManyThrough => [$relation->getQualifiedLocalKeyName(), $relation->getQualifiedFirstKeyName()],
             default => throw new LogicException('Unsupported relation type '.get_class($relation)), // @codeCoverageIgnore
         };
+    }
+
+    /**
+     * @param  Builder<*>  $query
+     */
+    private function addJsonContains(Builder $query, string $column, mixed $value, string $connector, bool $not): void
+    {
+        if (is_array($value) && ! array_is_list($value)) {
+            throw new LogicException("value of '".($not ? 'not_contains' : 'contains')."' condition must be a scalar or a list");
+        }
+
+        // laravel sqlite grammar supports scalars only and compares floats as text, values are checked one by one
+        if ($query->getQuery()->getGrammar() instanceof SQLiteGrammar) {
+            $alias = Utils::generateAlias('needle');
+            $missingValues = fn (QueryBuilder $needles) => $needles
+                // @phpstan-ignore argument.type (generated alias, no user input)
+                ->fromRaw("json_each(?) as $alias", [json_encode(is_array($value) ? $value : [$value], JSON_THROW_ON_ERROR)])
+                // @phpstan-ignore argument.type (generated alias, no user input)
+                ->whereJsonDoesntContain($column, new Expression("$alias.value"));
+
+            // contains: no missing value, not contains: at least one missing value
+            $query->whereExists($missingValues, $connector, ! $not);
+
+            return;
+        }
+
+        $not
+            ? $query->whereJsonDoesntContain($column, $value, $connector)
+            : $query->whereJsonContains($column, $value, $connector);
     }
 
     private function isRelation(Model $model, string $name): bool

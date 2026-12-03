@@ -16,12 +16,16 @@
 | `not_like` | Not Like | String | All scalar types | `WHERE col NOT LIKE val` |
 | `ilike` | Case-insensitive Like | String | All scalar types | `WHERE col ILIKE val` (PostgreSQL only) |
 | `not_ilike` | Case-insensitive Not Like | String | All scalar types | `WHERE col NOT ILIKE val` (PostgreSQL only) |
-| `contains` | Contains | Scalar or Array | `array` | `whereJsonContains(col, val)` |
-| `not_contains` | Not Contains | Scalar or Array | `array` | `whereJsonDoesntContain(col, val)` |
+| `contains` | Contains | Scalar or Array | `array` | `whereJsonContains(col, val)` (SQLite: `json_each` subquery) |
+| `not_contains` | Not Contains | Scalar or Array | `array` | `whereJsonDoesntContain(col, val)` (SQLite: `json_each` subquery) |
 | `has_key` | Has Key | String | `object` | `whereJsonContainsKey(col->key)` |
 | `has_not_key` | Has Not Key | String | `object` | `whereJsonDoesntContainKey(col->key)` |
 
 **Scalar types:** `string`, `integer`, `float`, `boolean`, `datetime`, `date`, `time`
+
+**JSON arrays:** `contains` and `not_contains` expect the stored value to be a JSON array, as declared in the schema. Other JSON values may give different results depending on the database.
+
+**Empty lists:** `in` matches one of the values and `contains` requires all of them, so an empty list gives `in []` → no row, `not_in []` → every row, `contains []` → every row, `not_contains []` → no row. On MySQL, MariaDB and PostgreSQL, rows whose JSON value is `NULL` are excluded from `contains` and `not_contains` whatever the list, SQLite treats them as empty arrays.
 
 ## Operator-Type Compatibility
 

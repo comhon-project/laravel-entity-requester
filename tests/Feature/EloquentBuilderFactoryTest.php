@@ -1099,8 +1099,10 @@ class EloquentBuilderFactoryTest extends TestCase
         $driver = config("database.connections.{$connectionName}.driver");
 
         if ($driver === 'sqlite') {
-            $containsSql = 'exists (select 1 from json_each("users"."favorite_fruits") where "json_each"."value" is \''.Fruit::Apple->value.'\')';
-            $notContainsSql = 'not exists (select 1 from json_each("users"."favorite_fruits") where "json_each"."value" is \''.Fruit::Orange->value.'\')';
+            $missingSql = fn (string $value, string $alias) => 'exists (select * from json_each(\'["'.$value.'"]\') as '.$alias.' where not exists '
+                .'(select 1 from json_each("users"."favorite_fruits") where "json_each"."value" is '.$alias.'.value))';
+            $containsSql = 'not '.$missingSql(Fruit::Apple->value, 'alias_needle_1');
+            $notContainsSql = $missingSql(Fruit::Orange->value, 'alias_needle_2');
         } elseif ($driver === 'pgsql') {
             $containsSql = '("users"."favorite_fruits")::jsonb @> \'"'.Fruit::Apple->value.'"\'';
             $notContainsSql = 'not ("users"."favorite_fruits")::jsonb @> \'"'.Fruit::Orange->value.'"\'';

@@ -143,6 +143,9 @@ class Importer
             if (! is_array($value)) {
                 throw new MalformedValueException($this->getStack('value', $stack), 'array');
             }
+            if (! array_is_list($value)) {
+                throw new MalformedValueException($this->getStack('value', $stack), 'array list');
+            }
             foreach ($value as $item) {
                 if (! is_scalar($item) && ! is_null($item)) {
                     throw new MalformedValueException($this->getStack('value', $stack), 'array of scalars');
@@ -152,7 +155,7 @@ class Importer
             throw new MalformedValueException($this->getStack('value', $stack), 'scalar');
         }
 
-        return new Condition($filter['property'], $operator, $filter['value']);
+        return new Condition($filter['property'], $operator, $value);
     }
 
     /**
