@@ -98,6 +98,7 @@ $this->app->singleton(EntityRequestAuthorizerInterface::class, MyCustomAuthorize
 The **ConsistencyChecker** validates semantic correctness:
 
 - Operator is valid for the property type
+- Condition values match the property type and enum (or the array items ones for `contains`), `null` only with `=`, `<>`, `contains` and `not_contains`
 - Relationships exist in the entity schema
 - Morph conditions target valid entities
 - Scope parameters match the schema definition (count, types, nullable)

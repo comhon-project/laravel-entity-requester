@@ -23,7 +23,11 @@
 
 **Scalar types:** `string`, `integer`, `float`, `boolean`, `datetime`, `date`, `time`
 
-**Values:** strings must be valid UTF-8 without null characters and floats must be finite.
+**Values:**
+- Must match the property type (`integer` → int or integer string, `float` → int, float or numeric string, `boolean` → bool, `'0'` or `'1'`, `string` and dates → string), or the `items` type for `contains` / `not_contains`. Numeric strings are not accepted for `contains` / `not_contains` nor inside JSON objects, where values are compared with their JSON type. `like` patterns are strings whatever the property type.
+- Must be a case of the property enum, or of the `items` enum for `contains` / `not_contains`.
+- `null` is only accepted by `=`, `<>`, `contains` and `not_contains`.
+- Strings must be valid UTF-8 without null characters, floats must be finite.
 
 **JSON arrays:** `contains` and `not_contains` expect the stored value to be a JSON array of scalars, as declared in the schema. Other JSON values may give different results depending on the database. On SQLite, `true` and `false` match `1` and `0`, other databases keep them apart.
 

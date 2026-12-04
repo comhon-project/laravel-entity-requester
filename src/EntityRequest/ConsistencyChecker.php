@@ -13,6 +13,9 @@ use Comhon\EntityRequester\DTOs\Scope;
 use Comhon\EntityRequester\Enums\AggregationFunction;
 use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Enums\EntityConditionOperator;
+use Comhon\EntityRequester\Exceptions\InvalidConditionEnumValueException;
+use Comhon\EntityRequester\Exceptions\InvalidConditionNullValueException;
+use Comhon\EntityRequester\Exceptions\InvalidConditionValueException;
 use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
 use Comhon\EntityRequester\Exceptions\InvalidRelationshipSortException;
@@ -55,6 +58,11 @@ class ConsistencyChecker
         ],
     ];
 
+    private const LIKE_OPERATORS = [
+        ConditionOperator::Like, ConditionOperator::NotLike,
+        ConditionOperator::Ilike, ConditionOperator::NotIlike,
+    ];
+
     public function __construct(
         private EntitySchemaFactoryInterface $entitySchemaFactory,
         private EnumSchemaFactoryInterface $enumSchemaFactory,
@@ -76,7 +84,7 @@ class ConsistencyChecker
     private function validateFilter(AbstractCondition $filter, EntitySchema $schema, bool $insideObject): void
     {
         match (get_class($filter)) {
-            Condition::class => $this->validateCondition($filter, $schema),
+            Condition::class => $this->validateCondition($filter, $schema, $insideObject),
             Group::class => $this->validateGroup($filter, $schema, $insideObject),
             EntityCondition::class => $this->validateEntityCondition($filter, $schema, $insideObject),
             MorphCondition::class => $this->validateMorphCondition($filter, $schema, $insideObject),
@@ -85,7 +93,7 @@ class ConsistencyChecker
         };
     }
 
-    private function validateCondition(Condition $condition, EntitySchema $schema): void
+    private function validateCondition(Condition $condition, EntitySchema $schema, bool $insideObject): void
     {
         $property = $schema->getProperty($condition->getProperty());
         if (! $property) {
@@ -97,6 +105,44 @@ class ConsistencyChecker
         $allowedOperators = self::OPERATORS_BY_PROPERTY_TYPE[$propertyType] ?? self::OPERATORS_BY_PROPERTY_TYPE['default'];
         if (! in_array($operator, $allowedOperators)) {
             throw new InvalidOperatorForPropertyTypeException($operator, $propertyType, $allowedOperators);
+        }
+
+        if ($propertyType === 'object') {
+            return;
+        }
+
+        // contains values are checked against the array items, json null included
+        $isArray = $propertyType === 'array';
+        $type = $isArray ? ($property['items']['type'] ?? null) : $propertyType;
+        $enum = $isArray ? ($property['items']['enum'] ?? null) : ($property['enum'] ?? null);
+        $acceptsNull = $isArray || $operator === ConditionOperator::Equal || $operator === ConditionOperator::NotEqual;
+        $isLike = in_array($operator, self::LIKE_OPERATORS);
+        // json values are compared with their json type, numeric strings would never match numbers
+        $acceptsNumericString = ! $isArray && ! $insideObject;
+        $value = $condition->getValue();
+
+        foreach (is_array($value) ? $value : [$value] as $item) {
+            if ($item === null) {
+                if (! $acceptsNull) {
+                    throw new InvalidConditionNullValueException($condition->getProperty(), $operator);
+                }
+
+                continue;
+            }
+            if ($isLike) {
+                if (! is_string($item)) {
+                    throw new InvalidConditionValueException($condition->getProperty(), 'string');
+                }
+
+                continue;
+            }
+            $isValid = $this->isValidType($item, $type) || ($acceptsNumericString && $this->isNumericString($item, $type));
+            if (! $isValid) {
+                throw new InvalidConditionValueException($condition->getProperty(), (string) $type);
+            }
+            if ($enum !== null && (! (is_string($item) || is_int($item)) || ! $this->enumSchemaFactory->get($enum)->hasCase($item))) {
+                throw new InvalidConditionEnumValueException($condition->getProperty(), $enum);
+            }
         }
     }
 
@@ -238,6 +284,19 @@ class ConsistencyChecker
                 }
             }
         }
+    }
+
+    /**
+     * numbers and 0/1 booleans may be sent as strings, like laravel returns decimals or like query strings carry them
+     */
+    private function isNumericString(mixed $value, ?string $type): bool
+    {
+        return is_string($value) && match ($type) {
+            'integer' => preg_match('/^-?\d+$/D', $value) === 1 && filter_var($value, FILTER_VALIDATE_INT) !== false,
+            'float' => preg_match('/^-?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/D', $value) === 1 && is_finite((float) $value),
+            'boolean' => $value === '0' || $value === '1',
+            default => false,
+        };
     }
 
     private function isValidType(mixed $value, ?string $type): bool
