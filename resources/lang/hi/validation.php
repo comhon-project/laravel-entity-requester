@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => 'स्कोप गैर-रिलेशनशिप एंटिटी कंडीशन में समर्थित नहीं हैं',
     'max_depth_exceeded' => 'अधिकतम गहराई (नेस्टेड एंटिटी कंडीशन और सॉर्ट पाथ) :max है',
     'max_conditions_exceeded' => 'फ़िल्टर शर्तों की अधिकतम संख्या (सॉर्ट फ़िल्टर सहित) :max है',
-    'max_values_per_condition_exceeded' => 'in / not_in कंडीशन में मानों की अधिकतम संख्या :max है',
+    'max_values_per_condition_exceeded' => 'कंडीशन में मानों की अधिकतम संख्या :max है',
     'max_sorts_exceeded' => 'सॉर्ट तत्वों की अधिकतम संख्या :max है',
 ];

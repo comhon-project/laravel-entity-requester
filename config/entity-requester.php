@@ -28,7 +28,7 @@ return [
     | limits applied when validating entity requests, null means unlimited
     | depth: nested entity conditions, sort path segments after the first one plus the sort filter depth
     | json object properties are counted like relationships, groups are not counted
-    | values per condition: number of values in each in / not_in list
+    | values per condition: number of values in each in / not_in / contains / not_contains list, a scalar contains value counts as one
     */
     'limits' => [
         'max_depth' => null,

@@ -60,7 +60,7 @@ class LimitChecker
     /**
      * groups are not counted, they cost nothing on the database side
      *
-     * @return array{int, int, int} [entity conditions depth, number of conditions, max values per in/not_in condition]
+     * @return array{int, int, int} [entity conditions depth, number of conditions, max values per list condition]
      */
     private function measure(AbstractCondition $filter): array
     {
@@ -84,18 +84,18 @@ class LimitChecker
             return [$depth + 1, $conditionCount + 1, $maxValuesPerCondition];
         }
 
-        // each in/not_in value is bound as its own query parameter
-        $isList = $filter instanceof Condition
-            && ($filter->getOperator() === ConditionOperator::In || $filter->getOperator() === ConditionOperator::NotIn);
-
-        if (! $isList) {
+        if (! $filter instanceof Condition) {
             return [0, 1, 0];
         }
         $values = $filter->getValue();
 
-        return is_array($values)
-            ? [0, 1, count($values)]
-            : throw new LogicException("value of '{$filter->getOperator()->value}' condition must be an array");
+        return match ($filter->getOperator()) {
+            ConditionOperator::In, ConditionOperator::NotIn => is_array($values)
+                ? [0, 1, count($values)]
+                : throw new LogicException("value of '{$filter->getOperator()->value}' condition must be an array"),
+            ConditionOperator::Contains, ConditionOperator::NotContains => [0, 1, is_array($values) ? count($values) : 1],
+            default => [0, 1, 0],
+        };
     }
 
     private function getLimit(string $name): ?int

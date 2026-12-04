@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => 'スコープは非リレーションエンティティ条件内ではサポートされていません',
     'max_depth_exceeded' => '最大深度（ネストされたエンティティ条件とソートパス）は :max です',
     'max_conditions_exceeded' => 'フィルター条件の最大数（ソートフィルターを含む）は :max です',
-    'max_values_per_condition_exceeded' => 'in / not_in 条件の値の最大数は :max です',
+    'max_values_per_condition_exceeded' => '条件の値の最大数は :max です',
     'max_sorts_exceeded' => 'ソート要素の最大数は :max です',
 ];

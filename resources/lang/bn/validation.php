@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => 'স্কোপ নন-রিলেশনশিপ এন্টিটি কন্ডিশনের মধ্যে সমর্থিত নয়',
     'max_depth_exceeded' => 'সর্বোচ্চ গভীরতা (নেস্টেড এন্টিটি কন্ডিশন এবং সর্ট পাথ) :max',
     'max_conditions_exceeded' => 'ফিল্টার শর্তের সর্বোচ্চ সংখ্যা (সর্ট ফিল্টার সহ) :max',
-    'max_values_per_condition_exceeded' => 'in / not_in কন্ডিশনে মানের সর্বোচ্চ সংখ্যা :max',
+    'max_values_per_condition_exceeded' => 'কন্ডিশনে মানের সর্বোচ্চ সংখ্যা :max',
     'max_sorts_exceeded' => 'সর্ট উপাদানের সর্বোচ্চ সংখ্যা :max',
 ];

@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => '作用域不支持在非关系实体条件中使用',
     'max_depth_exceeded' => '最大深度（嵌套的实体条件和排序路径）为 :max',
     'max_conditions_exceeded' => '过滤条件的最大数量（包括排序过滤器）为 :max',
-    'max_values_per_condition_exceeded' => 'in / not_in 条件中值的最大数量为 :max',
+    'max_values_per_condition_exceeded' => '条件中值的最大数量为 :max',
     'max_sorts_exceeded' => '排序元素的最大数量为 :max',
 ];

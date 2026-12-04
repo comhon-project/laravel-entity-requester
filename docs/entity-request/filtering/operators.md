@@ -10,22 +10,24 @@
 | `<=` | Less Than or Equal | Scalar | All scalar types | `WHERE col <= val` |
 | `>` | Greater Than | Scalar | All scalar types | `WHERE col > val` |
 | `>=` | Greater Than or Equal | Scalar | All scalar types | `WHERE col >= val` |
-| `in` | In | Array of scalars | All scalar types | `WHERE col IN (...)` |
-| `not_in` | Not In | Array of scalars | All scalar types | `WHERE col NOT IN (...)` |
+| `in` | In | List of scalars | All scalar types | `WHERE col IN (...)` |
+| `not_in` | Not In | List of scalars | All scalar types | `WHERE col NOT IN (...)` |
 | `like` | Like | String | All scalar types | `WHERE col LIKE val` |
 | `not_like` | Not Like | String | All scalar types | `WHERE col NOT LIKE val` |
 | `ilike` | Case-insensitive Like | String | All scalar types | `WHERE col ILIKE val` (PostgreSQL only) |
 | `not_ilike` | Case-insensitive Not Like | String | All scalar types | `WHERE col NOT ILIKE val` (PostgreSQL only) |
-| `contains` | Contains | Scalar or Array | `array` | `whereJsonContains(col, val)` (SQLite: `json_each` subquery) |
-| `not_contains` | Not Contains | Scalar or Array | `array` | `whereJsonDoesntContain(col, val)` (SQLite: `json_each` subquery) |
+| `contains` | Contains | Scalar or List | `array` | `whereJsonContains(col, val)` (SQLite: `json_each` subquery) |
+| `not_contains` | Not Contains | Scalar or List | `array` | `whereJsonDoesntContain(col, val)` (SQLite: `json_each` subquery) |
 | `has_key` | Has Key | String | `object` | `whereJsonContainsKey(col->key)` |
 | `has_not_key` | Has Not Key | String | `object` | `whereJsonDoesntContainKey(col->key)` |
 
 **Scalar types:** `string`, `integer`, `float`, `boolean`, `datetime`, `date`, `time`
 
-**JSON arrays:** `contains` and `not_contains` expect the stored value to be a JSON array, as declared in the schema. Other JSON values may give different results depending on the database.
+**Values:** strings must be valid UTF-8 without null characters and floats must be finite.
 
-**Empty lists:** `in` matches one of the values and `contains` requires all of them, so an empty list gives `in []` → no row, `not_in []` → every row, `contains []` → every row, `not_contains []` → no row. On MySQL, MariaDB and PostgreSQL, rows whose JSON value is `NULL` are excluded from `contains` and `not_contains` whatever the list, SQLite treats them as empty arrays.
+**JSON arrays:** `contains` and `not_contains` expect the stored value to be a JSON array of scalars, as declared in the schema. Other JSON values may give different results depending on the database. On SQLite, `true` and `false` match `1` and `0`, other databases keep them apart.
+
+**Empty lists:** `in` matches one of the values and `contains` requires all of them, so an empty list gives `in []` → no row, `not_in []` → every row, `contains []` → every row, `not_contains []` → no row. On MySQL, MariaDB and PostgreSQL, rows whose value is SQL `NULL` (not JSON `null`) are excluded from `contains` and `not_contains` whatever the list, SQLite treats them as empty arrays.
 
 ## Operator-Type Compatibility
 

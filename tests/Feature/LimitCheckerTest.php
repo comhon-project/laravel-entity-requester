@@ -208,7 +208,8 @@ class LimitCheckerTest extends TestCase
         $entityRequest->setFilter((new Group(GroupOperator::And))
             ->add(new Condition('id', ConditionOperator::In, [1, 2, 3]))
             ->add(new Condition('id', ConditionOperator::NotIn, [4, 5, 6]))
-            ->add(new Condition('favorite_fruits', ConditionOperator::Contains, ['apple', 'orange', 'strawberry', 'banana'])));
+            ->add(new Condition('favorite_fruits', ConditionOperator::Contains, ['apple', 'orange', 'strawberry']))
+            ->add(new Condition('favorite_fruits', ConditionOperator::NotContains, 'banana')));
 
         $this->checker()->validate($entityRequest);
         $this->assertTrue(true);
@@ -219,6 +220,8 @@ class LimitCheckerTest extends TestCase
         return [
             [ConditionOperator::In],
             [ConditionOperator::NotIn],
+            [ConditionOperator::Contains],
+            [ConditionOperator::NotContains],
         ];
     }
 
@@ -228,7 +231,7 @@ class LimitCheckerTest extends TestCase
         config(['entity-requester.limits.max_values_per_condition' => 3]);
 
         $this->expectException(RequestLimitExceededException::class);
-        $this->expectExceptionMessage('Maximum number of values in an in / not_in condition is 3');
+        $this->expectExceptionMessage('Maximum number of values in a condition is 3');
 
         $entityRequest = new EntityRequest(User::class);
         $entityRequest->setFilter(new EntityCondition(
@@ -239,12 +242,24 @@ class LimitCheckerTest extends TestCase
         $this->checker()->validate($entityRequest);
     }
 
+    public function test_max_values_per_condition_counts_scalar_contains_value()
+    {
+        config(['entity-requester.limits.max_values_per_condition' => 0]);
+
+        $this->expectException(RequestLimitExceededException::class);
+        $this->expectExceptionMessage('Maximum number of values in a condition is 0');
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Condition('favorite_fruits', ConditionOperator::Contains, 'apple'));
+        $this->checker()->validate($entityRequest);
+    }
+
     public function test_max_values_per_condition_exceeded_in_sort_filter()
     {
         config(['entity-requester.limits.max_values_per_condition' => 3]);
 
         $this->expectException(RequestLimitExceededException::class);
-        $this->expectExceptionMessage('Maximum number of values in an in / not_in condition is 3');
+        $this->expectExceptionMessage('Maximum number of values in a condition is 3');
 
         $entityRequest = new EntityRequest(User::class);
         $entityRequest->addSort('posts.name', OrderDirection::Asc, new Condition('id', ConditionOperator::In, [1, 2, 3, 4]), AggregationFunction::Max);

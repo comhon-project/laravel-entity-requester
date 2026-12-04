@@ -72,7 +72,7 @@ The **LimitChecker** rejects oversized requests, according to the `limits` confi
 
 - Depth of nested entity conditions and sort paths must not exceed `max_depth`
 - Total number of conditions, entity conditions and scopes, sort filters included, must not exceed `max_conditions`
-- Number of values in each `in` / `not_in` list must not exceed `max_values_per_condition`
+- Number of values in each `in` / `not_in` / `contains` / `not_contains` list must not exceed `max_values_per_condition` (a scalar `contains` / `not_contains` value counts as one)
 - Number of sort elements must not exceed `max_sorts`
 - Groups are not counted, they cost nothing on the database side
 

@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => 'Los scopes no son compatibles dentro de condiciones de entidad no relacionales',
     'max_depth_exceeded' => 'La profundidad máxima (condiciones de entidad anidadas y rutas de ordenación) es :max',
     'max_conditions_exceeded' => 'El número máximo de condiciones de filtro (filtros de ordenación incluidos) es :max',
-    'max_values_per_condition_exceeded' => 'El número máximo de valores en una condición in / not_in es :max',
+    'max_values_per_condition_exceeded' => 'El número máximo de valores en una condición es :max',
     'max_sorts_exceeded' => 'El número máximo de elementos de ordenación es :max',
 ];

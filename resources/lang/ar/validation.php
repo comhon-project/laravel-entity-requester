@@ -28,6 +28,6 @@ return [
     'scope_not_supported_in_object' => 'النطاقات غير مدعومة داخل شروط الكيان غير العلائقية',
     'max_depth_exceeded' => 'الحد الأقصى للعمق (شروط الكيان المتداخلة ومسارات الترتيب) هو :max',
     'max_conditions_exceeded' => 'الحد الأقصى لعدد شروط التصفية (بما في ذلك عوامل تصفية الترتيب) هو :max',
-    'max_values_per_condition_exceeded' => 'الحد الأقصى لعدد القيم في شرط in / not_in هو :max',
+    'max_values_per_condition_exceeded' => 'الحد الأقصى لعدد القيم في شرط هو :max',
     'max_sorts_exceeded' => 'الحد الأقصى لعدد عناصر الترتيب هو :max',
 ];

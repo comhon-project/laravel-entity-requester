@@ -54,6 +54,11 @@ class Importer
      */
     public function import(array $data, ?string $modelClass = null): EntityRequest
     {
+        foreach (['entity', 'filter', 'sort'] as $key) {
+            if (isset($data[$key])) {
+                $this->checkValidValues($data[$key], [$key]);
+            }
+        }
         $resolvedClass = null;
         if (isset($data['entity'])) {
             if (! is_string($data['entity'])) {
@@ -159,6 +164,29 @@ class Importer
     }
 
     /**
+     * reject keys and strings that are not valid utf-8, strings with null characters and floats that are not finite, arrays are checked recursively
+     *
+     * @param  Stack  $stack
+     */
+    private function checkValidValues(mixed $value, array $stack): void
+    {
+        if (is_array($value)) {
+            foreach ($value as $key => $item) {
+                if (is_string($key) && ! mb_check_encoding($key, 'UTF-8')) {
+                    throw new MalformedValueException(implode('.', $stack), 'array with utf-8 keys');
+                }
+                $this->checkValidValues($item, [...$stack, $key]);
+            }
+        } elseif (is_string($value) && ! mb_check_encoding($value, 'UTF-8')) {
+            throw new MalformedValueException(implode('.', $stack), 'utf-8 string');
+        } elseif (is_string($value) && str_contains($value, "\0")) {
+            throw new MalformedValueException(implode('.', $stack), 'string without null character');
+        } elseif (is_float($value) && ! is_finite($value)) {
+            throw new MalformedValueException(implode('.', $stack), 'finite number');
+        }
+    }
+
+    /**
      * @param  array<string, mixed>  $filter
      * @param  Stack  $stack
      */
@@ -179,6 +207,9 @@ class Importer
         if (isset($filter['filters'])) {
             if (! is_array($filter['filters'])) {
                 throw new MalformedValueException($this->getStack('filters', $stack), 'array');
+            }
+            if (! array_is_list($filter['filters'])) {
+                throw new MalformedValueException($this->getStack('filters', $stack), 'array list');
             }
             $stack[] = 'filters';
             foreach ($filter['filters'] as $key => $filter) {
@@ -307,6 +338,9 @@ class Importer
     {
         if (! is_array($sort)) {
             throw new MalformedValueException('sort', 'array');
+        }
+        if (! array_is_list($sort)) {
+            throw new MalformedValueException('sort', 'array list');
         }
         $imported = [];
         foreach ($sort as $key => $sortElement) {

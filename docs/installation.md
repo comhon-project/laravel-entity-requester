@@ -29,7 +29,7 @@ This publishes `config/entity-requester.php`.
 | `request_schema_directory` | `?string` | `null` | Custom path for request schemas. Default: `base_path('schemas/requests')` |
 | `limits.max_depth` | `?int` | `null` | Maximum depth of the request (see below). `null` means unlimited |
 | `limits.max_conditions` | `?int` | `null` | Maximum number of conditions, entity conditions and scopes in a request, sort filters included. Groups are not counted. `null` means unlimited |
-| `limits.max_values_per_condition` | `?int` | `null` | Maximum number of values in each `in` / `not_in` list. Each value is a query parameter, databases reject queries with too many of them (65,535 for MySQL and PostgreSQL). Combined with `max_conditions`, it roughly bounds the whole query to `max_values_per_condition` × `max_conditions` parameters, except that a morph condition repeats its filter for each entity and a scope binds its own parameters. `null` means unlimited |
+| `limits.max_values_per_condition` | `?int` | `null` | Maximum number of values in each `in` / `not_in` / `contains` / `not_contains` list, a scalar `contains` / `not_contains` value counts as one. Each `in` / `not_in` value is a query parameter, databases reject queries with too many of them (65,535 for MySQL and PostgreSQL), and each `contains` / `not_contains` value is checked against every row. Combined with `max_conditions`, it roughly bounds the whole query to `max_values_per_condition` × `max_conditions` parameters, except that a morph condition repeats its filter for each entity and a scope binds its own parameters. `null` means unlimited |
 | `limits.max_sorts` | `?int` | `null` | Maximum number of sort elements. `null` means unlimited |
 
 The depth is measured the same way for filters and sorts:

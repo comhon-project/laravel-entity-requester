@@ -564,16 +564,20 @@ class EloquentBuilderFactory
      */
     private function addJsonContains(Builder $query, string $column, mixed $value, string $connector, bool $not): void
     {
-        if (is_array($value) && ! array_is_list($value)) {
-            throw new LogicException("value of '".($not ? 'not_contains' : 'contains')."' condition must be a scalar or a list");
+        $values = is_array($value) ? $value : [$value];
+        if (! array_is_list($values) || array_filter($values, fn ($item) => ! is_scalar($item) && ! is_null($item) && ! $item instanceof BackedEnum)) {
+            throw new LogicException("value of '".($not ? 'not_contains' : 'contains')."' condition must be a scalar or a list of scalars");
         }
+
+        // laravel encodes values without error checking on other drivers
+        $json = json_encode($values, JSON_THROW_ON_ERROR);
 
         // laravel sqlite grammar supports scalars only and compares floats as text, values are checked one by one
         if ($query->getQuery()->getGrammar() instanceof SQLiteGrammar) {
             $alias = Utils::generateAlias('needle');
             $missingValues = fn (QueryBuilder $needles) => $needles
                 // @phpstan-ignore argument.type (generated alias, no user input)
-                ->fromRaw("json_each(?) as $alias", [json_encode(is_array($value) ? $value : [$value], JSON_THROW_ON_ERROR)])
+                ->fromRaw("json_each(?) as $alias", [$json])
                 // @phpstan-ignore argument.type (generated alias, no user input)
                 ->whereJsonDoesntContain($column, new Expression("$alias.value"));
 

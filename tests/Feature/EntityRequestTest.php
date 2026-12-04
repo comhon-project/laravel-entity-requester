@@ -620,6 +620,64 @@ class EntityRequestTest extends TestCase
         ]);
     }
 
+    public static function providerInvalidInputs(): array
+    {
+        $condition = ['type' => 'condition', 'property' => 'name'];
+
+        return [
+            [[...$condition, 'value' => "\xff"], 'filter.value', 'utf-8 string'],
+            [[...$condition, 'operator' => 'in', 'value' => ['apple', "\xff"]], 'filter.value.1', 'utf-8 string'],
+            [[...$condition, 'operator' => 'contains', 'value' => ['apple', "\xff"]], 'filter.value.1', 'utf-8 string'],
+            [[...$condition, 'operator' => 'contains', 'value' => "\xff"], 'filter.value', 'utf-8 string'],
+            [[...$condition, 'value' => "a\0b"], 'filter.value', 'string without null character'],
+            [[...$condition, 'operator' => 'contains', 'value' => ['apple', "a\0b"]], 'filter.value.1', 'string without null character'],
+            [[...$condition, 'value' => INF], 'filter.value', 'finite number'],
+            [[...$condition, 'operator' => 'contains', 'value' => [1, NAN]], 'filter.value.1', 'finite number'],
+            [['type' => 'condition', 'property' => "\xff", 'value' => 1], 'filter.property', 'utf-8 string'],
+            [[...$condition, 'value' => 1, "\xff" => 1], 'filter', 'array with utf-8 keys'],
+            [['type' => 'scope', 'name' => 'foo', 'parameters' => ["\xff"]], 'filter.parameters.0', 'utf-8 string'],
+            [['type' => 'scope', 'name' => 'foo', 'parameters' => [1, [INF]]], 'filter.parameters.1.0', 'finite number'],
+            [['type' => 'scope', 'name' => 'foo', 'parameters' => [["\xff" => 1]]], 'filter.parameters.0', 'array with utf-8 keys'],
+            [['type' => 'entity_condition', 'operator' => 'has', 'property' => 'purchases', 'entities' => ["\xff"]], 'filter.entities.0', 'utf-8 string'],
+        ];
+    }
+
+    #[DataProvider('providerInvalidInputs')]
+    public function test_instantiate_with_invalid_input_throws(array $filter, string $path, string $type)
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property '$path' must be of type $type");
+        app(Importer::class)->import(['entity' => 'user', 'filter' => $filter]);
+    }
+
+    public function test_instantiate_group_with_non_list_filters_throws()
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'filter.filters' must be of type array list");
+        app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => [
+                'type' => 'group',
+                'operator' => 'and',
+                'filters' => ['a' => ['type' => 'condition', 'property' => 'name', 'value' => 'john']],
+            ],
+        ]);
+    }
+
+    public function test_instantiate_with_non_list_sort_throws()
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'sort' must be of type array list");
+        app(Importer::class)->import(['entity' => 'user', 'sort' => ['a' => ['property' => 'name']]]);
+    }
+
+    public function test_instantiate_with_invalid_sort_property_throws()
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'sort.0.property' must be of type utf-8 string");
+        app(Importer::class)->import(['entity' => 'user', 'sort' => [['property' => "\xff"]]]);
+    }
+
     public function test_instantiate_morph_condition_invalid_entities_not_array()
     {
         $this->expectExceptionMessage('must be of type non-empty array of strings');

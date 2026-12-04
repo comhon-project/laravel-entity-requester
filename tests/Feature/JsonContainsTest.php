@@ -2,12 +2,13 @@
 
 namespace Tests\Feature;
 
+use App\Enums\Fruit;
 use Comhon\EntityRequester\DTOs\Condition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Database\Schema\Blueprint;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Schema;
 use JsonException;
 use LogicException;
@@ -39,6 +40,7 @@ class JsonContainsTest extends TestCase
     protected function tearDown(): void
     {
         Schema::dropIfExists('json_array_items');
+        Schema::dropIfExists('needle');
 
         parent::tearDown();
     }
@@ -123,16 +125,6 @@ class JsonContainsTest extends TestCase
         $this->assertEquals([1, 2], $ids);
     }
 
-    public function test_contains_with_invalid_utf8_value_throws_on_sqlite()
-    {
-        if (DB::connection()->getDriverName() !== 'sqlite') {
-            $this->markTestSkipped('other drivers encode the list through laravel');
-        }
-        $this->expectException(JsonException::class);
-
-        $this->getIds(['type' => 'condition', 'property' => 'tags', 'operator' => 'contains', 'value' => ["\xff"]]);
-    }
-
     public function test_contains_float_value()
     {
         JsonArrayItem::create(['tags' => [1.5], 'data' => []]);
@@ -142,15 +134,59 @@ class JsonContainsTest extends TestCase
         $this->assertEquals([5], $this->getIds([...$condition, 'value' => [1.5]]));
     }
 
-    public function test_contains_with_non_list_value_throws()
+    public static function providerInvalidContainsValues(): array
+    {
+        return [
+            [[1 => 'apple']],
+            [[['apple']]],
+            [[Carbon::parse('2024-01-01')]],
+        ];
+    }
+
+    #[DataProvider('providerInvalidContainsValues')]
+    public function test_contains_with_invalid_value_throws(mixed $value)
     {
         $entityRequest = new EntityRequest(JsonArrayItem::class);
-        $entityRequest->setFilter(new Condition('tags', ConditionOperator::NotContains, [1 => 'apple']));
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::NotContains, $value));
 
         $this->expectException(LogicException::class);
-        $this->expectExceptionMessage("value of 'not_contains' condition must be a scalar or a list");
+        $this->expectExceptionMessage("value of 'not_contains' condition must be a scalar or a list of scalars");
 
         EloquentBuilderFactory::fromEntityRequest($entityRequest);
+    }
+
+    public static function providerUnencodableContainsValues(): array
+    {
+        return [
+            [JsonArrayItem::class, INF],
+            [JsonArrayItem::class, ['apple', "\xff"]],
+            [PgsqlJsonArrayItem::class, INF],
+            [PgsqlJsonArrayItem::class, ['apple', "\xff"]],
+        ];
+    }
+
+    /**
+     * values built in code skip the importer checks
+     */
+    #[DataProvider('providerUnencodableContainsValues')]
+    public function test_contains_with_unencodable_value_throws(string $modelClass, mixed $value)
+    {
+        $entityRequest = new EntityRequest($modelClass);
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::Contains, $value));
+
+        $this->expectException(JsonException::class);
+
+        EloquentBuilderFactory::fromEntityRequest($entityRequest);
+    }
+
+    public function test_contains_enum_value()
+    {
+        JsonArrayItem::create(['tags' => [Fruit::Apple->value], 'data' => []]);
+
+        $entityRequest = new EntityRequest(JsonArrayItem::class);
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::Contains, [Fruit::Apple]));
+
+        $this->assertEquals([1, 2, 5], EloquentBuilderFactory::fromEntityRequest($entityRequest)->pluck('id')->all());
     }
 
     public function test_contains_on_table_named_like_the_values_alias()
@@ -167,7 +203,6 @@ class JsonContainsTest extends TestCase
             ['filter' => ['type' => 'condition', 'property' => 'value', 'operator' => 'contains', 'value' => ['apple']]],
             Needle::class,
         )->pluck('id')->all();
-        Schema::dropIfExists('needle');
 
         $this->assertEquals([1], $ids);
     }
