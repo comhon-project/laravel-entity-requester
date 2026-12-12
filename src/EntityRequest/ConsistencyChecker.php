@@ -48,6 +48,7 @@ class ConsistencyChecker
     private const OPERATORS_BY_PROPERTY_TYPE = [
         'object' => [ConditionOperator::HasKey, ConditionOperator::HasNotKey],
         'array' => [ConditionOperator::Contains, ConditionOperator::NotContains],
+        'relationship' => [],
         'default' => [
             ConditionOperator::Equal, ConditionOperator::NotEqual,
             ConditionOperator::LessThan, ConditionOperator::LessThanOrEqual,

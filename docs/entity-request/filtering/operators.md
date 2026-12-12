@@ -48,6 +48,7 @@
 | `time` | `=`, `<>`, `<`, `<=`, `>`, `>=`, `in`, `not_in`, `like`, `not_like`, `ilike`, `not_ilike` |
 | `array` | `contains`, `not_contains` |
 | `object` | `has_key`, `has_not_key` |
+| `relationship` | none, use [entity conditions](entity-conditions.md) |
 
 Using an incompatible operator throws `InvalidOperatorForPropertyTypeException`.
 

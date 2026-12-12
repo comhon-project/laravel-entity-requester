@@ -246,6 +246,25 @@ class ConsistencyCheckerTest extends TestCase
         $this->checker()->validate($entityRequest);
     }
 
+    public static function providerConditionOnRelationship(): array
+    {
+        return [
+            [ConditionOperator::Equal, 1, '='],
+            [ConditionOperator::In, [1, 2], 'in'],
+        ];
+    }
+
+    #[DataProvider('providerConditionOnRelationship')]
+    public function test_condition_on_relationship_throws(ConditionOperator $operator, mixed $value, string $operatorValue)
+    {
+        $this->expectException(InvalidOperatorForPropertyTypeException::class);
+        $this->expectExceptionMessage("Operator '$operatorValue' is not valid for 'relationship' property type");
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Condition('posts', $operator, $value));
+        $this->checker()->validate($entityRequest);
+    }
+
     public function test_contains_on_array_of_objects_throws()
     {
         $this->expectException(InvalidOperatorForPropertyTypeException::class);
