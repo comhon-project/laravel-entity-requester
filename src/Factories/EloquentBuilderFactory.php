@@ -13,6 +13,7 @@ use Comhon\EntityRequester\DTOs\Group;
 use Comhon\EntityRequester\DTOs\MorphCondition;
 use Comhon\EntityRequester\DTOs\Scope;
 use Comhon\EntityRequester\EntityRequest\Importer;
+use Comhon\EntityRequester\EntityRequest\JsonKeyPath;
 use Comhon\EntityRequester\Enums\AggregationFunction;
 use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Enums\EntityConditionOperator;
@@ -140,8 +141,8 @@ class EloquentBuilderFactory
             ConditionOperator::NotIn => $query->whereNotIn($column, $value, $connector),
             ConditionOperator::Contains => $this->addJsonContains($query, $column, $value, $connector, false),
             ConditionOperator::NotContains => $this->addJsonContains($query, $column, $value, $connector, true),
-            ConditionOperator::HasKey => $query->whereJsonContainsKey($column.'->'.$value, $connector),
-            ConditionOperator::HasNotKey => $query->whereJsonDoesntContainKey($column.'->'.$value, $connector),
+            ConditionOperator::HasKey => $query->whereJsonContainsKey($column.'->'.$this->getJsonKeyPath($value, $operator), $connector),
+            ConditionOperator::HasNotKey => $query->whereJsonDoesntContainKey($column.'->'.$this->getJsonKeyPath($value, $operator), $connector),
             ConditionOperator::NotLike => $query->where($column, 'not like', $value, $connector),
             ConditionOperator::NotIlike => $query->where($column, 'not ilike', $value, $connector),
             default => $query->where($column, $operator->value, $value, $connector),
@@ -557,6 +558,13 @@ class EloquentBuilderFactory
             $relation instanceof HasOneOrManyThrough => [$relation->getQualifiedLocalKeyName(), $relation->getQualifiedFirstKeyName()],
             default => throw new LogicException('Unsupported relation type '.get_class($relation)), // @codeCoverageIgnore
         };
+    }
+
+    private function getJsonKeyPath(mixed $value, ConditionOperator $operator): string
+    {
+        return JsonKeyPath::isValid($value)
+            ? $value
+            : throw new LogicException("value of '{$operator->value}' condition must be a json key path");
     }
 
     /**

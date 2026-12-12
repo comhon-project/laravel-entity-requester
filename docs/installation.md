@@ -36,7 +36,7 @@ The depth is measured the same way for filters and sorts:
 
 - Nested entity conditions: a condition = 0, `has posts` = 1, `has posts > has tags` = 2
 - Sort paths: number of segments after the first one (`name` = 0, `posts.name` = 1, `posts.tags.name` = 2), plus the depth of the sort filter, which applies at the end of the path
-- JSON `object` properties are counted like relationships, groups are not counted
+- JSON `object` properties are counted like relationships, groups and `has_key` paths are not counted (a path stays in a single JSON column)
 
 Limits are checked by the [validation pipeline](usage/validation.md) only. Setting them is recommended when requests come from untrusted clients, to protect the database against oversized queries.
 

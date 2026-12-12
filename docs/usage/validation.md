@@ -84,6 +84,7 @@ The **Authorizer** checks the request against the **request schema**:
 - Every scope must be in `filtrable.scopes`
 - Every sorted property must be in `sortable`
 - Inline entity access is checked recursively
+- Every key of a `has_key` / `has_not_key` path must be filtrable in its object request schema
 
 You can replace the built-in authorizer with your own implementation. Create a class that implements `EntityRequestAuthorizerInterface` and bind it in a service provider:
 
@@ -98,6 +99,7 @@ $this->app->singleton(EntityRequestAuthorizerInterface::class, MyCustomAuthorize
 The **ConsistencyChecker** validates semantic correctness:
 
 - Operator is valid for the property type
+- `has_key` / `has_not_key` paths: every key is described in the object schemas, intermediate keys are objects or indexed arrays of objects
 - Condition values match the property type and enum (or the array items ones for `contains`), `null` only with `=`, `<>`, `contains` and `not_contains`
 - Relationships exist in the entity schema
 - Morph conditions target valid entities

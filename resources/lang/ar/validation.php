@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "الخاصية ':property' يجب أن تكون إحدى [:values]",
     'property_invalid_operator' => "الخاصية ':property' يجب أن تستخدم أحد المعاملات [:values]",
     'operator_not_valid_for_type' => "المعامل ':operator' غير صالح لنوع الخاصية ':type'، يجب أن يكون أحد [:values]",
+    'operator_not_valid_for_type_without_alternative' => "المعامل ':operator' غير صالح لنوع الخاصية ':type'",
     'to_many_sort_requires_aggregation' => "الترتيب على خاصية \"to many\" ':property' يجب أن يحتوي على دالة تجميع",
     'to_one_sort_does_not_support_aggregation' => "الترتيب على خاصية \"to one\" ':property' لا يدعم التجميع",
     'relationship_sort_requires_count' => "يجب أن يستخدم الترتيب على العلاقة ':property' بدون خاصية التجميع count",

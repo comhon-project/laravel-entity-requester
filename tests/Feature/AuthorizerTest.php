@@ -12,12 +12,16 @@ use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\EntityRequest\Importer;
 use Comhon\EntityRequester\Enums\ConditionOperator;
 use Comhon\EntityRequester\Enums\EntityConditionOperator;
+use Comhon\EntityRequester\Exceptions\InvalidConditionValueException;
 use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
+use Comhon\EntityRequester\Exceptions\InvalidOperatorForPropertyTypeException;
 use Comhon\EntityRequester\Exceptions\NotFiltrableException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
 use Comhon\EntityRequester\Exceptions\NotSortableException;
+use Comhon\EntityRequester\Facades\EntityRequestValidator;
 use Comhon\EntityRequester\Interfaces\EntityRequestAuthorizerInterface;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class AuthorizerTest extends TestCase
@@ -255,6 +259,82 @@ class AuthorizerTest extends TestCase
         ]));
 
         $this->assertTrue(true);
+    }
+
+    public static function providerAuthorizedKeyPaths(): array
+    {
+        return [
+            ['label'],
+            ['address->city'],
+            ['tags[0]'],
+            ['tags[0]->name'],
+        ];
+    }
+
+    #[DataProvider('providerAuthorizedKeyPaths')]
+    public function test_authorize_has_key_path(string $path)
+    {
+        app(EntityRequestAuthorizerInterface::class)->authorize(app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'property' => 'metadata', 'operator' => 'has_key', 'value' => $path],
+        ]));
+        $this->assertTrue(true);
+    }
+
+    public static function providerNotFiltrableKeyPaths(): array
+    {
+        return [
+            ['secret', 'secret'],
+            ['address->foo', 'foo'],
+            ['tags[0]->foo', 'foo'],
+            // keys that can't be reached
+            ['label->foo', 'foo'],
+            ['tags->name', 'name'],
+            ['address[0]->city', 'city'],
+        ];
+    }
+
+    #[DataProvider('providerNotFiltrableKeyPaths')]
+    public function test_authorize_has_key_path_not_filtrable(string $path, string $key)
+    {
+        $this->expectException(NotFiltrableException::class);
+        $this->expectExceptionMessage("Property '$key' is not filtrable");
+        app(EntityRequestAuthorizerInterface::class)->authorize(app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'property' => 'metadata', 'operator' => 'has_not_key', 'value' => $path],
+        ]));
+    }
+
+    public static function providerHasKeyOnNonDescribedObject(): array
+    {
+        return [
+            ['email', InvalidOperatorForPropertyTypeException::class, "Operator 'has_key' is not valid for 'string' property type"],
+            ['posts', InvalidOperatorForPropertyTypeException::class, "Operator 'has_key' is not valid for 'relationship' property type"],
+        ];
+    }
+
+    /**
+     * the authorizer lets the consistency checker report the precise error
+     */
+    #[DataProvider('providerHasKeyOnNonDescribedObject')]
+    public function test_validate_has_key_on_non_described_object_throws(string $property, string $exception, string $message)
+    {
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+        EntityRequestValidator::validate([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'property' => $property, 'operator' => 'has_key', 'value' => 'x'],
+        ]);
+    }
+
+    public function test_authorize_has_key_with_malformed_path_throws()
+    {
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Condition('metadata', ConditionOperator::HasKey, 'a"b'));
+
+        $this->expectException(InvalidConditionValueException::class);
+        $this->expectExceptionMessage("Value of 'metadata' condition must be of type json key path");
+        app(EntityRequestAuthorizerInterface::class)->authorize($entityRequest);
     }
 
     public function test_authorize_entity_condition_object_not_filtrable_property()

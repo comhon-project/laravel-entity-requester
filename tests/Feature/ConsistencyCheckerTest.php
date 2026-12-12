@@ -147,7 +147,10 @@ class ConsistencyCheckerTest extends TestCase
             ['favorite_fruits', ConditionOperator::Contains, null],
             ['favorite_fruits', ConditionOperator::Contains, ['apple', 'orange']],
             ['favorite_fruits', ConditionOperator::Contains, 'apple'],
-            ['metadata', ConditionOperator::HasKey, 'theme'],
+            ['metadata', ConditionOperator::HasKey, 'label'],
+            ['metadata', ConditionOperator::HasNotKey, 'address->city'],
+            ['metadata', ConditionOperator::HasKey, 'tags[0]'],
+            ['metadata', ConditionOperator::HasKey, 'tags[0]->name'],
         ];
     }
 
@@ -215,6 +218,54 @@ class ConsistencyCheckerTest extends TestCase
 
         $entityRequest = new EntityRequest(User::class);
         $entityRequest->setFilter(new Condition($property, $operator, $value));
+        $this->checker()->validate($entityRequest);
+    }
+
+    public static function providerInvalidKeyPaths(): array
+    {
+        return [
+            ['foo', PropertyNotFoundException::class, "Property 'foo' not found in schema 'user.metadata'"],
+            ['address->foo', PropertyNotFoundException::class, "Property 'foo' not found in schema 'user.address'"],
+            ['label->foo', NonTraversablePropertyException::class, "Property 'label' is not traversable"],
+            ['label[0]', NonTraversablePropertyException::class, "Property 'label' is not traversable"],
+            ['address[0]', NonTraversablePropertyException::class, "Property 'address' is not traversable"],
+            ['tags->name', NonTraversablePropertyException::class, "Property 'tags' is not traversable"],
+            [null, InvalidConditionValueException::class, "Value of 'metadata' condition must be of type json key path"],
+            ['a"b', InvalidConditionValueException::class, "Value of 'metadata' condition must be of type json key path"],
+        ];
+    }
+
+    #[DataProvider('providerInvalidKeyPaths')]
+    public function test_invalid_has_key_path_throws(?string $path, string $exception, string $message)
+    {
+        $this->expectException($exception);
+        $this->expectExceptionMessage($message);
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Condition('metadata', ConditionOperator::HasKey, $path));
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_contains_on_array_of_objects_throws()
+    {
+        $this->expectException(InvalidOperatorForPropertyTypeException::class);
+        $this->expectExceptionMessage("Operator 'contains' is not valid for 'array of objects' property type");
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new EntityCondition('metadata', EntityConditionOperator::Has, new Condition('tags', ConditionOperator::Contains, 'x')));
+        $this->checker()->validate($entityRequest);
+    }
+
+    public function test_has_key_on_undescribed_object_throws()
+    {
+        $schema = new EntitySchema(['id' => 'user', 'properties' => [['id' => 'free', 'type' => 'object']]]);
+        $this->app->instance(EntitySchemaFactoryInterface::class, Mockery::mock(EntitySchemaFactoryInterface::class, ['get' => $schema]));
+
+        $this->expectException(NonTraversablePropertyException::class);
+        $this->expectExceptionMessage("Property 'free' is not traversable");
+
+        $entityRequest = new EntityRequest(User::class);
+        $entityRequest->setFilter(new Condition('free', ConditionOperator::HasKey, 'theme'));
         $this->checker()->validate($entityRequest);
     }
 

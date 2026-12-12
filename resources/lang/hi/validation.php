@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "प्रॉपर्टी ':property' इनमें से एक होनी चाहिए: [:values]",
     'property_invalid_operator' => "प्रॉपर्टी ':property' को इनमें से एक ऑपरेटर का उपयोग करना चाहिए: [:values]",
     'operator_not_valid_for_type' => "ऑपरेटर ':operator' प्रॉपर्टी प्रकार ':type' के लिए मान्य नहीं है, इनमें से एक होना चाहिए: [:values]",
+    'operator_not_valid_for_type_without_alternative' => "ऑपरेटर ':operator' प्रॉपर्टी प्रकार ':type' के लिए मान्य नहीं है",
     'to_many_sort_requires_aggregation' => "\"to many\" प्रॉपर्टी ':property' पर सॉर्ट के लिए एग्रीगेशन फ़ंक्शन आवश्यक है",
     'to_one_sort_does_not_support_aggregation' => "\"to one\" प्रॉपर्टी ':property' पर सॉर्ट एग्रीगेशन का समर्थन नहीं करता",
     'relationship_sort_requires_count' => "बिना प्रॉपर्टी के रिलेशनशिप ':property' पर सॉर्ट को count एग्रीगेशन का उपयोग करना होगा",

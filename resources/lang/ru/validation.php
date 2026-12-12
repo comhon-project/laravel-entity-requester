@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "Свойство ':property' должно быть одним из [:values]",
     'property_invalid_operator' => "Свойство ':property' должно использовать один из операторов [:values]",
     'operator_not_valid_for_type' => "Оператор ':operator' недопустим для типа свойства ':type', должен быть одним из [:values]",
+    'operator_not_valid_for_type_without_alternative' => "Оператор ':operator' недопустим для типа свойства ':type'",
     'to_many_sort_requires_aggregation' => "Сортировка по свойству \"to many\" ':property' должна использовать функцию агрегации",
     'to_one_sort_does_not_support_aggregation' => "Сортировка по свойству \"to one\" ':property' не поддерживает агрегацию",
     'relationship_sort_requires_count' => "Сортировка по связи ':property' без свойства должна использовать агрегацию count",

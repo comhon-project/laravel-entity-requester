@@ -10,6 +10,8 @@ use Comhon\EntityRequester\DTOs\EntitySchema;
 use Comhon\EntityRequester\DTOs\Group;
 use Comhon\EntityRequester\DTOs\MorphCondition;
 use Comhon\EntityRequester\DTOs\Scope;
+use Comhon\EntityRequester\Enums\ConditionOperator;
+use Comhon\EntityRequester\Exceptions\InvalidConditionValueException;
 use Comhon\EntityRequester\Exceptions\InvalidEntityConditionException;
 use Comhon\EntityRequester\Exceptions\NotFiltrableException;
 use Comhon\EntityRequester\Exceptions\NotScopableException;
@@ -55,7 +57,7 @@ class Authorizer implements EntityRequestAuthorizerInterface
     private function authorizeFilter(EntitySchema $entitySchema, AbstractCondition $filter): void
     {
         match (get_class($filter)) {
-            Condition::class => $this->authorizeFiltrableProperty($entitySchema, $filter->getProperty()),
+            Condition::class => $this->authorizeCondition($entitySchema, $filter),
             Group::class => $this->authorizeGroup($entitySchema, $filter),
             EntityCondition::class => $this->authorizeEntityCondition($entitySchema, $filter),
             MorphCondition::class => $this->authorizeMorphCondition($entitySchema, $filter),
@@ -80,6 +82,35 @@ class Authorizer implements EntityRequestAuthorizerInterface
         }
 
         return $property;
+    }
+
+    private function authorizeCondition(EntitySchema $entitySchema, Condition $condition): void
+    {
+        $property = $this->authorizeFiltrableProperty($entitySchema, $condition->getProperty());
+
+        $operator = $condition->getOperator();
+        if ($operator !== ConditionOperator::HasKey && $operator !== ConditionOperator::HasNotKey) {
+            return;
+        }
+        $path = $condition->getValue();
+        if (! JsonKeyPath::isValid($path)) {
+            throw new InvalidConditionValueException($condition->getProperty(), 'json key path');
+        }
+
+        // a root that isn't a described object is rejected by the consistency checker with a precise error
+        if (JsonKeyPath::childEntity($property, false) === null) {
+            return;
+        }
+
+        $hasIndex = false;
+        foreach (JsonKeyPath::segments($path) as [$key, $keyHasIndex]) {
+            $entity = JsonKeyPath::childEntity($property, $hasIndex);
+            if ($entity === null) {
+                throw new NotFiltrableException($key);
+            }
+            $property = $this->authorizeFiltrableProperty($this->entitySchemaFactory->get($entity), $key);
+            $hasIndex = $keyHasIndex;
+        }
     }
 
     private function authorizeGroup(EntitySchema $entitySchema, Group $group): void

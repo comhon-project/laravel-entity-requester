@@ -671,6 +671,37 @@ class EntityRequestTest extends TestCase
         app(Importer::class)->import(['entity' => 'user', 'sort' => ['a' => ['property' => 'name']]]);
     }
 
+    public static function providerInvalidKeyPaths(): array
+    {
+        return [[null], [1], [''], ['a"b'], ['1'], ['1a'], ['a->'], ['->a'], ['a->->b'], ['a[0][1]'], ['a[x]'], ['a[01]'], ['a[1234567890]'], ['a b'], ['a.b']];
+    }
+
+    #[DataProvider('providerInvalidKeyPaths')]
+    public function test_instantiate_has_key_with_invalid_path_throws(mixed $path)
+    {
+        $this->expectException(MalformedValueException::class);
+        $this->expectExceptionMessage("Property 'filter.value' must be of type json key path");
+        app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'operator' => 'has_key', 'property' => 'metadata', 'value' => $path],
+        ]);
+    }
+
+    public static function providerValidKeyPaths(): array
+    {
+        return [['label'], ['_a1'], ['address->city'], ['tags[0]'], ['tags[12]->name'], ['tags[999999999]']];
+    }
+
+    #[DataProvider('providerValidKeyPaths')]
+    public function test_instantiate_has_key_with_valid_path(string $path)
+    {
+        $entityRequest = app(Importer::class)->import([
+            'entity' => 'user',
+            'filter' => ['type' => 'condition', 'operator' => 'has_not_key', 'property' => 'metadata', 'value' => $path],
+        ]);
+        $this->assertEquals($path, $entityRequest->getFilter()->getValue());
+    }
+
     public function test_instantiate_with_invalid_sort_property_throws()
     {
         $this->expectException(MalformedValueException::class);

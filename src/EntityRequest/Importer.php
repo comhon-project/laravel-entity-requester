@@ -156,6 +156,10 @@ class Importer
                     throw new MalformedValueException($this->getStack('value', $stack), 'array of scalars');
                 }
             }
+        } elseif ($operator == ConditionOperator::HasKey || $operator == ConditionOperator::HasNotKey) {
+            if (! JsonKeyPath::isValid($value)) {
+                throw new MalformedValueException($this->getStack('value', $stack), 'json key path');
+            }
         } elseif (! $isScalar) {
             throw new MalformedValueException($this->getStack('value', $stack), 'scalar');
         }

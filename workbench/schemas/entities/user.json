@@ -236,6 +236,12 @@
                     "type": "object",
                     "entity": "user.extra",
                     "nullable": true
+                },
+                {
+                    "id": "tags",
+                    "type": "array",
+                    "items": { "type": "object", "entity": "user.tag" },
+                    "nullable": true
                 }
             ]
         },
@@ -248,6 +254,15 @@
                 },
                 {
                     "id": "zip",
+                    "type": "string",
+                    "nullable": true
+                }
+            ]
+        },
+        "tag": {
+            "properties": [
+                {
+                    "id": "name",
                     "type": "string",
                     "nullable": true
                 }

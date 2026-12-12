@@ -89,6 +89,7 @@ schemas/
 
 - **Database columns**: reads column types from the database (supports MySQL, MariaDB, PostgreSQL, SQLite)
 - **Cast types**: uses model `$casts` for more specific types (enums, arrays, objects, dates)
+- **JSON objects**: object casts are generated without `entity`, describe the object by hand (and lock the property) to filter inside it with `has_key` or entity conditions, see [entity schema](schemas/entity-schema.md#examples)
 - **Relationships**: scans public methods that return `Relation` subclasses
 - **Visibility**: respects `$hidden` and `$visible` model attributes
 - **Deprecated methods**: methods with `#[Deprecated]` attribute are skipped

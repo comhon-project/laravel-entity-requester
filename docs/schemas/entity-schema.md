@@ -73,7 +73,7 @@ Each property is an object with the following fields:
 | `enum` | `string` | no | Reference to an enum schema id |
 | `entity` | `string` | conditional | Reference to another entity (for object/relationship types). Required for relationships, except morph_to |
 | `relationship_type` | `string` | conditional | Laravel relationship type. Required for relationships |
-| `items` | `object` | no | Item type definition (for array properties) |
+| `items` | `object` | no | Item definition for array properties: `type`, plus `enum` for enum items or `entity` for object items |
 | `morph_type` | `string` | conditional | Morph type column name. Required for morph_to |
 | `entities` | `array` | conditional | Allowed morph entity names. Required for morph_to |
 | `foreign_key` | `string` | conditional | Foreign key column name. Required for belongs_to and morph_to |
@@ -134,6 +134,13 @@ Each property is an object with the following fields:
 ```json
 { "id": "metadata", "type": "object", "entity": "user.metadata", "nullable": true }
 ```
+
+**JSON array of objects** (keys reachable with `has_key` paths like `tags[0]->name`):
+```json
+{ "id": "tags", "type": "array", "items": { "type": "object", "entity": "user.tag" }, "nullable": true }
+```
+
+Describing a JSON object is manual: set `entity` (or `items.entity` for an array of objects) to a local schema declared in `entities` or to another schema file, and add the property to the [lock file](lock-files.md) so regeneration keeps it.
 
 **HasMany relationship:**
 ```json

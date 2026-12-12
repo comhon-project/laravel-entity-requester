@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "La propriété ':property' doit être parmi [:values]",
     'property_invalid_operator' => "La propriété ':property' doit utiliser un des opérateurs [:values]",
     'operator_not_valid_for_type' => "L'opérateur ':operator' n'est pas valide pour le type ':type', doit être parmi [:values]",
+    'operator_not_valid_for_type_without_alternative' => "L'opérateur ':operator' n'est pas valide pour le type ':type'",
     'to_many_sort_requires_aggregation' => "Le tri sur la propriété \"to many\" ':property' doit avoir une fonction d'agrégation",
     'to_one_sort_does_not_support_aggregation' => "Le tri sur la propriété \"to one\" ':property' ne supporte pas d'agrégation",
     'relationship_sort_requires_count' => "Le tri sur la relation ':property' sans propriété doit utiliser l'agrégation count",

@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "プロパティ ':property' は [:values] のいずれかである必要があります",
     'property_invalid_operator' => "プロパティ ':property' は [:values] のいずれかの演算子を使用する必要があります",
     'operator_not_valid_for_type' => "演算子 ':operator' はプロパティ型 ':type' に対して無効です。[:values] のいずれかである必要があります",
+    'operator_not_valid_for_type_without_alternative' => "演算子 ':operator' はプロパティ型 ':type' に対して無効です",
     'to_many_sort_requires_aggregation' => "\"to many\" プロパティ ':property' のソートには集約関数が必要です",
     'to_one_sort_does_not_support_aggregation' => "\"to one\" プロパティ ':property' のソートは集約をサポートしていません",
     'relationship_sort_requires_count' => "プロパティなしのリレーション ':property' によるソートは count 集計を使用する必要があります",

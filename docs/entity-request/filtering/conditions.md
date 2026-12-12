@@ -38,6 +38,10 @@ A condition filters on a single property using an operator and a value.
 { "type": "condition", "property": "metadata", "operator": "has_key", "value": "address" }
 ```
 
+```json
+{ "type": "condition", "property": "metadata", "operator": "has_key", "value": "tags[0]->name" }
+```
+
 Null values (for nullable properties):
 
 ```json

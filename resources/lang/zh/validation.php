@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "属性 ':property' 必须是以下之一：[:values]",
     'property_invalid_operator' => "属性 ':property' 必须使用以下运算符之一：[:values]",
     'operator_not_valid_for_type' => "运算符 ':operator' 不适用于 ':type' 属性类型，必须是以下之一：[:values]",
+    'operator_not_valid_for_type_without_alternative' => "运算符 ':operator' 不适用于 ':type' 属性类型",
     'to_many_sort_requires_aggregation' => "对 \"to many\" 属性 ':property' 的排序必须使用聚合函数",
     'to_one_sort_does_not_support_aggregation' => "对 \"to one\" 属性 ':property' 的排序不支持聚合",
     'relationship_sort_requires_count' => "对关系 ':property' 的无属性排序必须使用 count 聚合",

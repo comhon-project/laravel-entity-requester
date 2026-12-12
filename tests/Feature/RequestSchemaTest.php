@@ -29,7 +29,7 @@ class RequestSchemaTest extends TestCase
         $schema = app(RequestSchemaFactoryInterface::class)->get('user');
 
         $entities = $schema->getEntities();
-        $this->assertCount(2, $entities);
+        $this->assertCount(3, $entities);
         $this->assertArrayHasKey('metadata', $entities);
         $this->assertArrayHasKey('address', $entities);
         $this->assertInstanceOf(RequestSchema::class, $entities['metadata']);

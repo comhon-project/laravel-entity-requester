@@ -10,6 +10,7 @@ return [
     'property_invalid_enum' => "A propriedade ':property' deve ser um de [:values]",
     'property_invalid_operator' => "A propriedade ':property' deve usar um dos operadores [:values]",
     'operator_not_valid_for_type' => "O operador ':operator' não é válido para o tipo de propriedade ':type', deve ser um de [:values]",
+    'operator_not_valid_for_type_without_alternative' => "O operador ':operator' não é válido para o tipo de propriedade ':type'",
     'to_many_sort_requires_aggregation' => "A ordenação na propriedade \"to many\" ':property' deve ter uma função de agregação",
     'to_one_sort_does_not_support_aggregation' => "A ordenação na propriedade \"to one\" ':property' não suporta agregação",
     'relationship_sort_requires_count' => "A ordenação na relação ':property' sem propriedade deve usar a agregação count",

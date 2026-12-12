@@ -57,7 +57,7 @@
     "entities": {
         "metadata": {
             "filtrable": {
-                "properties": ["label", "address", "extra"]
+                "properties": ["label", "address", "extra", "tags"]
             },
             "sortable": ["label", "address", "extra"]
         },
@@ -66,6 +66,12 @@
                 "properties": ["city", "zip"]
             },
             "sortable": ["city", "zip"]
+        },
+        "tag": {
+            "filtrable": {
+                "properties": ["name"]
+            },
+            "sortable": ["name"]
         }
     }
 }

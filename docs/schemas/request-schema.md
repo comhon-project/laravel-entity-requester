@@ -44,7 +44,7 @@ If your custom factory supports caching, implement `CacheableInterface` as well 
 | `filtrable.properties` | `array` | Property ids allowed in filters |
 | `filtrable.scopes` | `array` | Scope ids allowed in filters |
 | `sortable` | `array` | Property ids allowed in sort |
-| `entities` | `object` | Authorization rules for inline entities (JSON objects) |
+| `entities` | `object` | Authorization rules for inline entities (JSON objects and array of objects items) |
 
 ## How It Works
 

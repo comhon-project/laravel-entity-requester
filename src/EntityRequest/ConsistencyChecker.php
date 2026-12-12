@@ -108,12 +108,18 @@ class ConsistencyChecker
         }
 
         if ($propertyType === 'object') {
+            $this->validateJsonKeyPath($condition, $property);
+
             return;
         }
 
         // contains values are checked against the array items, json null included
         $isArray = $propertyType === 'array';
         $type = $isArray ? ($property['items']['type'] ?? null) : $propertyType;
+        // condition values are scalars, they can't match object items
+        if ($type === 'object') {
+            throw new InvalidOperatorForPropertyTypeException($operator, 'array of objects', []);
+        }
         $enum = $isArray ? ($property['items']['enum'] ?? null) : ($property['enum'] ?? null);
         $acceptsNull = $isArray || $operator === ConditionOperator::Equal || $operator === ConditionOperator::NotEqual;
         $isLike = in_array($operator, self::LIKE_OPERATORS);
@@ -142,6 +148,42 @@ class ConsistencyChecker
             }
             if ($enum !== null && (! (is_string($item) || is_int($item)) || ! $this->enumSchemaFactory->get($enum)->hasCase($item))) {
                 throw new InvalidConditionEnumValueException($condition->getProperty(), $enum);
+            }
+        }
+    }
+
+    /**
+     * every key of the path must be described in the object schemas, an indexed key must be an array
+     *
+     * @param  array<string, mixed>  $property
+     */
+    private function validateJsonKeyPath(Condition $condition, array $property): void
+    {
+        $path = $condition->getValue();
+        if (! JsonKeyPath::isValid($path)) {
+            throw new InvalidConditionValueException($condition->getProperty(), 'json key path');
+        }
+        $entity = JsonKeyPath::childEntity($property, false);
+        if ($entity === null) {
+            throw new NonTraversablePropertyException($condition->getProperty());
+        }
+        $segments = JsonKeyPath::segments($path);
+
+        foreach ($segments as $i => [$key, $hasIndex]) {
+            $schema = $this->entitySchemaFactory->get($entity);
+            $keyProperty = $schema->getProperty($key);
+            if (! $keyProperty) {
+                throw new PropertyNotFoundException($key, $schema->getId());
+            }
+            if ($hasIndex && $keyProperty['type'] !== 'array') {
+                throw new NonTraversablePropertyException($key);
+            }
+            if ($i === count($segments) - 1) {
+                break;
+            }
+            $entity = JsonKeyPath::childEntity($keyProperty, $hasIndex);
+            if ($entity === null) {
+                throw new NonTraversablePropertyException($key);
             }
         }
     }
