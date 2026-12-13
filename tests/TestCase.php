@@ -30,6 +30,9 @@ class TestCase extends Orchestra
 
     public function getEnvironmentSetUp($app)
     {
+        // ODBC Driver 18 encrypts by default, local and CI servers use a self-signed certificate
+        $app['config']->set('database.connections.sqlsrv.trust_server_certificate', true);
+
         if (! Schema::hasTable('users')) {
             foreach (File::allFiles(__DIR__.'/../workbench/database/Migrations') as $migration) {
                 (include $migration->getRealPath())->up();
@@ -45,12 +48,30 @@ class TestCase extends Orchestra
         ];
     }
 
+    /**
+     * SQL Server condition of a json contains comparing an array item with a needle.
+     */
+    protected function getSqlServerSameJsonValue(string $item, string $needle): string
+    {
+        $decimal = fn (string $alias) => "try_cast($alias.[value] as decimal(38, 18))";
+        $float = fn (string $alias) => "try_cast($alias.[value] as float)";
+        $sameNumber = "(({$decimal($item)} = {$decimal($needle)} or {$decimal($item)} is null or {$decimal($needle)} is null)"
+            ." and {$float($item)} = {$float($needle)})";
+        $sameText = "cast($item.[value] as varbinary(max)) = cast($needle.[value] as varbinary(max))"
+            ." and datalength($item.[value]) = datalength($needle.[value])";
+
+        return "$item.[type] = $needle.[type] and ($item.[type] = 0"
+            ." or ($item.[type] = 2 and $sameNumber) or ($item.[type] in (1, 3) and $sameText))";
+    }
+
     protected function getRawSqlAccordingDriver(string $rawSql): string
     {
         $connectionName = config('database.default');
         $driver = config("database.connections.{$connectionName}.driver");
 
-        if ($driver != 'pgsql' && $driver != 'sqlite') {
+        if ($driver == 'sqlsrv') {
+            $rawSql = preg_replace('/"([^"]*)"/', '[$1]', $rawSql);
+        } elseif ($driver != 'pgsql' && $driver != 'sqlite') {
             $rawSql = str_replace('"', '`', $rawSql);
         }
         if ($driver == 'pgsql') {

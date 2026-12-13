@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Enums\Fruit;
+use Comhon\EntityRequester\Database\AliasCounter;
 use Comhon\EntityRequester\DTOs\Condition;
+use Comhon\EntityRequester\DTOs\EntityCondition;
 use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\Enums\ConditionOperator;
+use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Carbon;
@@ -17,6 +20,7 @@ use Tests\Models\JsonArrayItem;
 use Tests\Models\MysqlJsonArrayItem;
 use Tests\Models\Needle;
 use Tests\Models\PgsqlJsonArrayItem;
+use Tests\Models\SqlsrvJsonArrayItem;
 use Tests\TestCase;
 
 class JsonContainsTest extends TestCase
@@ -189,6 +193,39 @@ class JsonContainsTest extends TestCase
         $this->assertEquals([1, 2, 5], EloquentBuilderFactory::fromEntityRequest($entityRequest)->pluck('id')->all());
     }
 
+    public static function providerExactContainsValues(): array
+    {
+        return [
+            ['mango', []],
+            ['lime', []],
+            ['7', []],
+            [7.0, [5]],
+            ['Mango', [5]],
+            [9007199254740992, []],
+            [9007199254740993, [5]],
+        ];
+    }
+
+    /**
+     * values match with the same json type, case, trailing spaces and integer precision
+     */
+    #[DataProvider('providerExactContainsValues')]
+    public function test_contains_compares_exact_values(mixed $value, array $expectedIds)
+    {
+        JsonArrayItem::create(['tags' => ['Mango', 'lime ', 7, 9007199254740993], 'data' => []]);
+
+        // mariadb compares json numbers as doubles with a tolerance (documented known difference)
+        $connectionName = config('database.default');
+        if ($value === 9007199254740992 && config("database.connections.{$connectionName}.driver") === 'mariadb') {
+            $expectedIds = [5];
+        }
+
+        $entityRequest = new EntityRequest(JsonArrayItem::class);
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::Contains, [$value]));
+
+        $this->assertEquals($expectedIds, EloquentBuilderFactory::fromEntityRequest($entityRequest)->pluck('id')->all());
+    }
+
     public function test_contains_on_table_named_like_the_values_alias()
     {
         Schema::dropIfExists('needle');
@@ -230,5 +267,36 @@ class JsonContainsTest extends TestCase
 
         $this->assertEquals($expectedSql, $query->toSql());
         $this->assertEquals(['["apple","orange"]'], $query->getBindings());
+    }
+
+    /**
+     * sql server compares each value with its json type, the list is sent as a single json binding
+     */
+    public function test_contains_on_sqlsrv_compares_typed_values()
+    {
+        AliasCounter::reset();
+        $entityRequest = new EntityRequest(SqlsrvJsonArrayItem::class);
+        $entityRequest->setFilter(new Condition('tags', ConditionOperator::NotContains, ['apple', 'orange']));
+
+        $query = EloquentBuilderFactory::fromEntityRequest($entityRequest);
+
+        $expectedSql = 'select * from [json_array_items] where exists (select * from openjson(?) as alias_needle_1 where not exists '
+            .'(select * from openjson([json_array_items].[tags]) as alias_item_2 where '
+            .$this->getSqlServerSameJsonValue('alias_item_2', 'alias_needle_1').')) order by [id] asc';
+        $this->assertEquals($expectedSql, $query->toSql());
+        $this->assertEquals(['["apple","orange"]'], $query->getBindings());
+    }
+
+    /**
+     * property names built in code skip the importer checks
+     */
+    public function test_contains_on_sqlsrv_escapes_quotes_of_json_path()
+    {
+        $entityRequest = new EntityRequest(SqlsrvJsonArrayItem::class);
+        $entityRequest->setFilter(new EntityCondition('data', EntityConditionOperator::Has, new Condition("o'clock", ConditionOperator::Contains, ['a'])));
+
+        $sql = EloquentBuilderFactory::fromEntityRequest($entityRequest)->toSql();
+
+        $this->assertStringContainsString("openjson([json_array_items].[data], '$.\"o''clock\"')", $sql);
     }
 }

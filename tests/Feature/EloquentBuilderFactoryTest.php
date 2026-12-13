@@ -1106,12 +1106,23 @@ class EloquentBuilderFactoryTest extends TestCase
         } elseif ($driver === 'pgsql') {
             $containsSql = '("users"."favorite_fruits")::jsonb @> \'"'.Fruit::Apple->value.'"\'';
             $notContainsSql = 'not ("users"."favorite_fruits")::jsonb @> \'"'.Fruit::Orange->value.'"\'';
+        } elseif ($driver === 'sqlsrv') {
+            $missingSql = function (string $value, string $needle, string $item) {
+                $sameValue = $this->getSqlServerSameJsonValue($item, $needle);
+
+                return 'exists (select * from openjson(\'["'.$value.'"]\') as '.$needle.' where not exists '
+                    .'(select * from openjson([users].[favorite_fruits]) as '.$item.' where '.$sameValue.'))';
+            };
+            $containsSql = 'not '.$missingSql(Fruit::Apple->value, 'alias_needle_1', 'alias_item_2');
+            $notContainsSql = $missingSql(Fruit::Orange->value, 'alias_needle_3', 'alias_item_4');
         } else {
             $containsSql = 'json_contains(`users`.`favorite_fruits`, \'\"'.Fruit::Apple->value.'\"\')';
             $notContainsSql = 'not json_contains(`users`.`favorite_fruits`, \'\"'.Fruit::Orange->value.'\"\')';
         }
 
-        if ($driver !== 'sqlite' && $driver !== 'pgsql') {
+        if ($driver === 'sqlsrv') {
+            $rawSql = 'select * from [users] where ('.$containsSql.' '.$operator.' '.$notContainsSql.') order by [id] asc';
+        } elseif ($driver !== 'sqlite' && $driver !== 'pgsql') {
             $rawSql = 'select * from `users` where ('.$containsSql.' '.$operator.' '.$notContainsSql.') order by `id` asc';
         } else {
             $rawSql = 'select * from "users" where ('.$containsSql.' '.$operator.' '.$notContainsSql.') order by "id" asc';

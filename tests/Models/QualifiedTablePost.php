@@ -12,6 +12,7 @@ class QualifiedTablePost extends Post
         $schema = match (config("database.connections.$connection.driver")) {
             'sqlite' => 'main',
             'pgsql' => 'public',
+            'sqlsrv' => 'dbo',
             default => config("database.connections.$connection.database"),
         };
 

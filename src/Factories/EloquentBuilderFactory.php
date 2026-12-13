@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Query\Grammars\SQLiteGrammar;
+use Illuminate\Database\Query\Grammars\SqlServerGrammar;
 use Illuminate\Database\Query\JoinClause;
 use InvalidArgumentException;
 use LogicException;
@@ -402,13 +403,16 @@ class EloquentBuilderFactory
                 $filterJsonPath,
             );
             $alias = Utils::generateAlias('sub_'.Utils::unqualify($relation->getRelated()->getTable()));
+            // compiled by hand instead of passing the query to fromSub/joinSub, so the bindings are added back
+            [$relationSql, $relationBindings] = $this->compileDerivedTable($subQuery, $relationQuery);
 
             if ($index === 0) {
-                $subQuery->fromSub($relationQuery, $alias);
+                $subQuery->fromSub($relationSql, $alias)->addBinding($relationBindings, 'from');
                 $rootLeftOn = $leftOn;
                 $sortKey = Utils::qualify($rightOn, $alias);
             } else {
-                $subQuery->joinSub($relationQuery, $alias, Utils::qualify($leftOn, $valueTable), '=', Utils::qualify($rightOn, $alias));
+                $subQuery->joinSub($relationSql, $alias, Utils::qualify($leftOn, $valueTable), '=', Utils::qualify($rightOn, $alias))
+                    ->addBinding($relationBindings, 'join');
             }
             $valueTable = $alias;
         }
@@ -546,6 +550,37 @@ class EloquentBuilderFactory
     }
 
     /**
+     * Compile a relation query by hand to drop the order by that sql server rejects in a subquery.
+     *
+     * @return array{string, array<mixed>} [sql, bindings]
+     */
+    private function compileDerivedTable(QueryBuilder $query, QueryBuilder $relationQuery): array
+    {
+        // a relation in another database of the same server needs a qualified table, like laravel subqueries
+        $database = $relationQuery->getConnection()->getDatabaseName();
+        $table = $relationQuery->from;
+        if ($database && $database !== $query->getConnection()->getDatabaseName() && is_string($table) && ! str_contains($table, '.')) {
+            $relationQuery->from("$database.$table");
+        }
+        // without limit the relation order has no effect on sql server, with a limit it selects the rows and must be kept
+        $isLimited = $relationQuery->groupLimit || $relationQuery->limit || $relationQuery->offset
+            || $relationQuery->unionLimit || $relationQuery->unionOffset;
+        if ($relationQuery->getGrammar() instanceof SqlServerGrammar && ! $isLimited) {
+            $relationQuery->reorder();
+        }
+        $sql = $relationQuery->toSql();
+        $bindings = $relationQuery->getBindings();
+
+        // laravel adds a final order by to limited relations for eager loading
+        $order = ' order by '.$relationQuery->getGrammar()->wrap('laravel_row');
+        if ($relationQuery->groupLimit !== null && str_ends_with($sql, $order)) {
+            $sql = substr($sql, 0, -strlen($order));
+        }
+
+        return [$sql, $bindings];
+    }
+
+    /**
      * @param  Relation<*, *, *>  $relation
      * @return array{string, string} [left join column, right join column]
      */
@@ -580,24 +615,81 @@ class EloquentBuilderFactory
         // laravel encodes values without error checking on other drivers
         $json = json_encode($values, JSON_THROW_ON_ERROR);
 
-        // laravel sqlite grammar supports scalars only and compares floats as text, values are checked one by one
-        if ($query->getQuery()->getGrammar() instanceof SQLiteGrammar) {
-            $alias = Utils::generateAlias('needle');
-            $missingValues = fn (QueryBuilder $needles) => $needles
-                // @phpstan-ignore argument.type (generated alias, no user input)
-                ->fromRaw("json_each(?) as $alias", [$json])
-                // @phpstan-ignore argument.type (generated alias, no user input)
-                ->whereJsonDoesntContain($column, new Expression("$alias.value"));
-
-            // contains: no missing value, not contains: at least one missing value
-            $query->whereExists($missingValues, $connector, ! $not);
-
-            return;
+        $grammar = $query->getQuery()->getGrammar();
+        if ($grammar instanceof SqlServerGrammar) {
+            $this->addSqlServerJsonContains($query, $grammar, $column, $json, $connector, $not);
+        } elseif ($grammar instanceof SQLiteGrammar) {
+            $this->addSqliteJsonContains($query, $column, $json, $connector, $not);
+        } elseif ($not) {
+            $query->whereJsonDoesntContain($column, $value, $connector);
+        } else {
+            $query->whereJsonContains($column, $value, $connector);
         }
+    }
 
-        $not
-            ? $query->whereJsonDoesntContain($column, $value, $connector)
-            : $query->whereJsonContains($column, $value, $connector);
+    /**
+     * Laravel sql server grammar supports scalars only and compares values as case insensitive text.
+     *
+     * @param  Builder<*>  $query
+     */
+    private function addSqlServerJsonContains(
+        Builder $query,
+        SqlServerGrammar $grammar,
+        string $column,
+        string $json,
+        string $connector,
+        bool $not,
+    ): void {
+        $segments = explode('->', $column);
+        $field = $grammar->wrap(array_shift($segments));
+        $jsonPath = '$.'.implode('.', array_map(fn ($segment) => "\"$segment\"", $segments));
+        // quotes escaped like laravel json paths, property names are not validated by fromInputs
+        $path = $segments ? ', '.$grammar->quoteString(str_replace("'", "''", $jsonPath)) : '';
+        $needle = Utils::generateAlias('needle');
+        $item = Utils::generateAlias('item');
+
+        // decimals keep large integers exact, floats keep tiny decimals and exponent notation (not castable to decimal)
+        $decimal = fn (string $alias) => "try_cast($alias.[value] as decimal(38, 18))";
+        $float = fn (string $alias) => "try_cast($alias.[value] as float)";
+        $sameNumber = "(({$decimal($item)} = {$decimal($needle)} or {$decimal($item)} is null or {$decimal($needle)} is null)"
+            ." and {$float($item)} = {$float($needle)})";
+
+        // strings and booleans compared byte by byte, binary equality ignores trailing zero bytes
+        $sameText = "cast($item.[value] as varbinary(max)) = cast($needle.[value] as varbinary(max))"
+            ." and datalength($item.[value]) = datalength($needle.[value])";
+
+        $sameValue = "$item.[type] = $needle.[type] and ($item.[type] = 0"
+            ." or ($item.[type] = 2 and $sameNumber) or ($item.[type] in (1, 3) and $sameText))";
+
+        $missingValues = fn (QueryBuilder $needles) => $needles
+            // @phpstan-ignore argument.type (generated alias, no user input)
+            ->fromRaw("openjson(?) as $needle", [$json])
+            ->whereNotExists(fn (QueryBuilder $items) => $items
+                // @phpstan-ignore argument.type (column wrapped by the grammar, generated alias)
+                ->fromRaw("openjson($field$path) as $item")
+                // @phpstan-ignore argument.type (generated aliases, no user input)
+                ->whereRaw($sameValue));
+
+        // contains: no missing value, not contains: at least one missing value
+        $query->whereExists($missingValues, $connector, ! $not);
+    }
+
+    /**
+     * Laravel sqlite grammar supports scalars only and compares floats as text, values are checked one by one.
+     *
+     * @param  Builder<*>  $query
+     */
+    private function addSqliteJsonContains(Builder $query, string $column, string $json, string $connector, bool $not): void
+    {
+        $alias = Utils::generateAlias('needle');
+        $missingValues = fn (QueryBuilder $needles) => $needles
+            // @phpstan-ignore argument.type (generated alias, no user input)
+            ->fromRaw("json_each(?) as $alias", [$json])
+            // @phpstan-ignore argument.type (generated alias, no user input)
+            ->whereJsonDoesntContain($column, new Expression("$alias.value"));
+
+        // contains: no missing value, not contains: at least one missing value
+        $query->whereExists($missingValues, $connector, ! $not);
     }
 
     private function isRelation(Model $model, string $name): bool

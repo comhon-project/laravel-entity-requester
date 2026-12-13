@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Models\Purchase;
 use App\Models\User;
+use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use Tests\Models\CrossDatabasePost;
 use Tests\Models\QualifiedTablePost;
 use Tests\Models\SortTestUser;
 use Tests\TestCase;
@@ -249,6 +251,22 @@ class SortCorrectnessTest extends TestCase
         $this->assertEquals([$c->id, $a->id, $b->id], $ids);
     }
 
+    public function test_sort_through_ordered_relation_without_limit()
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+        $this->createPost($a, 'z');
+        $this->createPost($b, 'a');
+        $this->createPost($b, 'y');
+
+        // the relation order has no effect without limit (dropped with its bindings on sql server only)
+        $ids = EloquentBuilderFactory::fromInputs([
+            'sort' => [['property' => 'orderedPosts.name', 'aggregation' => 'max']],
+        ], SortTestUser::class)->pluck('id')->all();
+
+        $this->assertEquals([$b->id, $a->id], $ids);
+    }
+
     public function test_sort_through_relation_with_restricted_select()
     {
         $a = User::factory()->create();
@@ -372,6 +390,50 @@ class SortCorrectnessTest extends TestCase
         ], QualifiedTablePost::class)->pluck('id')->all();
 
         $this->assertEquals([$postB, $postA], $ids);
+    }
+
+    public function test_sort_through_relation_in_another_database_qualifies_the_table()
+    {
+        config(['database.connections.secondary' => ['driver' => 'sqlite', 'database' => 'secondary_db', 'prefix' => '']]);
+
+        $entityRequest = new EntityRequest(CrossDatabasePost::class);
+        $entityRequest->addSort('owner.email');
+
+        $sql = EloquentBuilderFactory::fromEntityRequest($entityRequest)->toSql();
+
+        $this->assertStringContainsString('from "secondary_db"."users"', $sql);
+    }
+
+    public function test_sort_through_relation_in_database_without_name_keeps_the_table()
+    {
+        config(['database.connections.secondary' => ['driver' => 'sqlite', 'database' => '', 'prefix' => '']]);
+
+        $entityRequest = new EntityRequest(CrossDatabasePost::class);
+        $entityRequest->addSort('owner.email');
+
+        $sql = EloquentBuilderFactory::fromEntityRequest($entityRequest)->toSql();
+
+        $this->assertStringContainsString('from "users")', $sql);
+    }
+
+    /**
+     * sql server rejects an order by in a subquery without limit, other drivers keep it
+     */
+    public function test_sort_through_ordered_relation_drops_its_order_on_sqlsrv()
+    {
+        $defaultConnection = config('database.default');
+        config(['database.default' => 'sqlsrv']);
+
+        try {
+            $sql = EloquentBuilderFactory::fromInputs([
+                'sort' => [['property' => 'orderedPosts.name', 'aggregation' => 'max']],
+            ], SortTestUser::class)->toSql();
+        } finally {
+            // the test transaction is rolled back on the default connection
+            config(['database.default' => $defaultConnection]);
+        }
+
+        $this->assertStringNotContainsString('order by case when', $sql);
     }
 
     public function test_aggregation_on_to_one_sort_throws()

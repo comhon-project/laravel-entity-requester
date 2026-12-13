@@ -16,6 +16,11 @@ class SortTestUser extends User
         return $this->hasMany(Post::class, 'owner_id')->orderByDesc('id')->limit(2);
     }
 
+    public function orderedPosts(): HasMany
+    {
+        return $this->hasMany(Post::class, 'owner_id')->orderByRaw('case when posts.name = ? then 0 else 1 end', ['a']);
+    }
+
     public function newestPost(): HasOne
     {
         return $this->hasOne(Post::class, 'owner_id')->latest('id');

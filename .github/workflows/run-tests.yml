@@ -13,7 +13,8 @@ jobs:
   # Linux Job — supports all DBs
   test-linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # the sql server image and the sqlsrv extensions are slow to set up
+    timeout-minutes: ${{ matrix.db == 'sqlsrv' && 15 || 5 }}
 
     strategy:
       fail-fast: false
@@ -21,7 +22,7 @@ jobs:
         php: [8.2, 8.3, 8.4]
         laravel: [11.*, 12.*, 13.*]
         stability: [prefer-stable]
-        db: [mysql, mariadb, pgsql, sqlite]
+        db: [mysql, mariadb, pgsql, sqlite, sqlsrv]
         include:
           - laravel: 11.*
             testbench: 9.*
@@ -80,13 +81,26 @@ jobs:
           --health-timeout=5s
           --health-retries=3
 
+      sqlsrv:
+        # empty image skips the service on other rows, the container is heavy
+        image: ${{ matrix.db == 'sqlsrv' && 'mcr.microsoft.com/mssql/server:2022-latest' || '' }}
+        env:
+          ACCEPT_EULA: Y
+          MSSQL_SA_PASSWORD: Ci_pass123
+        ports: ["1433:1433"]
+        options: >-
+          --health-cmd="/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_pass123 -Q 'SELECT 1'"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     env:
       DB_CONNECTION: ${{ matrix.db }}
       DB_HOST: 127.0.0.1
       DB_DATABASE: testing
-      DB_USERNAME: ci_user
-      DB_PASSWORD: ci_pass
-      DB_PORT: ${{ matrix.db == 'mysql' && '3306' || matrix.db == 'mariadb' && '3307' || matrix.db == 'pgsql' && '5432' || '' }}
+      DB_USERNAME: ${{ matrix.db == 'sqlsrv' && 'sa' || 'ci_user' }}
+      DB_PASSWORD: ${{ matrix.db == 'sqlsrv' && 'Ci_pass123' || 'ci_pass' }}
+      DB_PORT: ${{ matrix.db == 'mysql' && '3306' || matrix.db == 'mariadb' && '3307' || matrix.db == 'pgsql' && '5432' || matrix.db == 'sqlsrv' && '1433' || '' }}
 
     steps:
       - name: Checkout code
@@ -96,8 +110,21 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo
+          extensions: dom, curl, libxml, mbstring, zip, pcntl, pdo, sqlite, pdo_sqlite, bcmath, soap, intl, gd, exif, iconv, imagick, fileinfo${{ matrix.db == 'sqlsrv' && ', sqlsrv, pdo_sqlsrv' || '' }}
           coverage: none
+
+      - name: Install SQL Server ODBC driver
+        # the sqlsrv extensions need the microsoft odbc driver, setup-php does not install it
+        if: matrix.db == 'sqlsrv'
+        run: |
+          curl -sSL -O https://packages.microsoft.com/config/ubuntu/$(grep VERSION_ID /etc/os-release | cut -d '"' -f 2)/packages-microsoft-prod.deb
+          sudo dpkg -i packages-microsoft-prod.deb
+          sudo apt-get update
+          sudo ACCEPT_EULA=Y apt-get install -y msodbcsql18
+
+      - name: Create SQL Server database
+        if: matrix.db == 'sqlsrv'
+        run: docker exec ${{ job.services.sqlsrv.id }} /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P Ci_pass123 -Q "CREATE DATABASE testing"
 
       - name: Allow end-of-life Laravel versions
         # Laravel 11 is end-of-life with unpatched advisories, exempt laravel/framework only on its rows
@@ -105,6 +132,12 @@ jobs:
         shell: bash
         run: |
           composer config policy.advisories.ignore --json '{"laravel/framework": "End-of-life release line, tested on purpose"}'
+
+      - name: Remove pint on PHP 8.2
+        # pint versions without security advisory require PHP 8.3, the tests do not use it
+        if: matrix.php == '8.2'
+        shell: bash
+        run: composer remove --dev laravel/pint --no-update
 
       - name: Install dependencies
         run: |
@@ -189,6 +222,12 @@ jobs:
         shell: bash
         run: |
           composer config policy.advisories.ignore --json '{"laravel/framework": "End-of-life release line, tested on purpose"}'
+
+      - name: Remove pint on PHP 8.2
+        # pint versions without security advisory require PHP 8.3, the tests do not use it
+        if: matrix.php == '8.2'
+        shell: bash
+        run: composer remove --dev laravel/pint --no-update
 
       - name: Install dependencies
         run: |
