@@ -6,7 +6,7 @@ use App\Models\Purchase;
 use App\Models\User;
 use Comhon\EntityRequester\DTOs\EntityRequest;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use Tests\Models\CrossDatabasePost;
@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 class SortCorrectnessTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     protected function setUp(): void
     {

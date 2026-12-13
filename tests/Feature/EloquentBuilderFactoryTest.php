@@ -19,14 +19,18 @@ use Comhon\EntityRequester\Enums\EntityConditionOperator;
 use Comhon\EntityRequester\Enums\GroupOperator;
 use Comhon\EntityRequester\Facades\EloquentBuilderFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope as EloquentScope;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Models\PgsqlUser;
 use Tests\TestCase;
 
 class EloquentBuilderFactoryTest extends TestCase
 {
+    use RefreshDatabase;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -89,15 +93,14 @@ class EloquentBuilderFactoryTest extends TestCase
     #[DataProvider('providerBoolean')]
     public function test_build_entity_request_ilike_supported(bool $not)
     {
-        config(['database.default' => 'pgsql']);
         $operator = $not ? ConditionOperator::NotIlike : ConditionOperator::Ilike;
-        $entityRequest = new EntityRequest(User::class);
+        $entityRequest = new EntityRequest(PgsqlUser::class);
         $entityRequest->setFilter(new Condition('email', $operator, 'gmail'));
 
         $query = EloquentBuilderFactory::fromEntityRequest($entityRequest);
 
         $sqlOperator = $not ? 'not ilike' : 'ilike';
-        $sql = 'select * from "users" where "users"."email"::text '.$sqlOperator.' ? order by "id" asc';
+        $sql = 'select * from "pgsql_users" where "pgsql_users"."email"::text '.$sqlOperator.' ? order by "id" asc';
         $this->assertEquals($sql, $query->toSql());
     }
 

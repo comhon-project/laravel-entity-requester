@@ -51,6 +51,7 @@ class WorkbenchServiceProvider extends ServiceProvider
         MakeModelSchema::registerParamTypeResolver($resolver);
 
         $workbenchDir = dirname(__DIR__, 2);
+        $this->loadMigrationsFrom($workbenchDir.'/database/Migrations');
         config([
             'entity-requester.entity_schema_directory' => $workbenchDir.'/schemas/entities',
             'entity-requester.request_schema_directory' => $workbenchDir.'/schemas/requests',

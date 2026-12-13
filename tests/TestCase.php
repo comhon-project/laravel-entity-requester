@@ -5,8 +5,6 @@ namespace Tests;
 use App\Providers\WorkbenchServiceProvider;
 use Comhon\EntityRequester\EntityRequesterServiceProvider;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\File;
-use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\TestCase as Orchestra;
 
 class TestCase extends Orchestra
@@ -32,12 +30,6 @@ class TestCase extends Orchestra
     {
         // ODBC Driver 18 encrypts by default, local and CI servers use a self-signed certificate
         $app['config']->set('database.connections.sqlsrv.trust_server_certificate', true);
-
-        if (! Schema::hasTable('users')) {
-            foreach (File::allFiles(__DIR__.'/../workbench/database/Migrations') as $migration) {
-                (include $migration->getRealPath())->up();
-            }
-        }
     }
 
     public static function providerBoolean()
